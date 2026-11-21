@@ -396,3 +396,9 @@ input { font: inherit; }
 .reset-btn { align-self: flex-end; font-size: 13px; font-weight: 600; color: var(--muted); padding: 6px 10px; border-radius: 10px; }
 .reset-btn:hover:not(:disabled) { background: #f1f5f9; }
 .reset-btn:disabled { opacity: 0.4; cursor: default; }
+.section-head { margin-bottom: 12px; gap: 8px; }
+.reset-all {
+  flex-shrink: 0; font-size: 12.5px; font-weight: 700; color: var(--sky-600);
+  padding: 6px 10px; border-radius: 999px; border: 1.5px solid var(--sky-100); background: var(--sky-50);
+}
+.reset-all.confirm { color: #c2410c; border-color: #fdba74; background: #fff7ed; }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { makeT } from './i18n.js'
-import { DEFAULT_PROFILE, makeLayer, normalizeFace, upsertLayer } from './data.js'
+import { DEFAULT_PROFILE, makeLayer, normalizeFace } from './data.js'
 import LanguageScreen from './screens/LanguageScreen.jsx'
 import LoginScreen from './screens/LoginScreen.jsx'
 import HomeScreen from './screens/HomeScreen.jsx'
@@ -101,7 +101,8 @@ export default function App() {
             onReset={() => setProduct(null)}
             onBack={() => go('home')}
             onTryOn={() => {
-              setLayers((ls) => upsertLayer(ls, makeLayer(product)))
+              // Start fresh with just the scanned product; others can be added as extra layers.
+              setLayers([makeLayer(product)])
               setFocus(product.category)
               go('tryon')
             }}

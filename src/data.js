@@ -170,7 +170,23 @@ export const PHOTO_MODELS = {
       ears: [{ cx: 300, cy: 565, rx: 45, ry: 105 }, { cx: 955, cy: 565, rx: 45, ry: 105 }],
       neck: { cx: 628, cy: 1080, rx: 300, ry: 190 },
     },
-    lipPath: 'M540 793 Q578 755 612 760 Q628 767 644 760 Q678 755 716 793 Q684 838 628 841 Q572 838 540 793Z',
+    // Traced on the photo: lip outline and eye openings (upper lash line L→R, lower lid R→L).
+    lipOutline: [
+      [537, 783], [550, 775], [570, 767], [590, 760], [612, 755], [630, 758], [647, 755], [665, 760], [682, 766], [700, 774], [716, 785],
+      [712, 798], [700, 812], [680, 826], [655, 835], [630, 838], [605, 836], [580, 827], [560, 815], [546, 799],
+    ],
+    eyeShapes: [
+      {
+        upper: [[428, 491], [450, 476], [475, 471], [500, 471], [525, 476], [545, 490], [555, 515]],
+        lower: [[535, 521], [500, 524], [465, 519], [440, 507]],
+        outer: 0,
+      },
+      {
+        upper: [[702, 517], [715, 492], [735, 477], [760, 471], [785, 472], [810, 481], [827, 491]],
+        lower: [[815, 505], [790, 519], [760, 524], [730, 521]],
+        outer: 6,
+      },
+    ],
   },
   male: {
     src: '/models/model-b.webp',
@@ -187,7 +203,22 @@ export const PHOTO_MODELS = {
       ears: [{ cx: 310, cy: 560, rx: 45, ry: 100 }, { cx: 960, cy: 555, rx: 45, ry: 100 }],
       neck: { cx: 635, cy: 1040, rx: 300, ry: 200 },
     },
-    lipPath: 'M548 775 Q588 742 620 746 Q635 752 650 746 Q682 742 722 775 Q688 818 635 821 Q582 818 548 775Z',
+    lipOutline: [
+      [542, 769], [552, 762], [562, 755], [585, 744], [617, 736], [635, 739], [652, 736], [685, 744], [710, 756], [722, 763], [730, 770],
+      [720, 779], [700, 795], [675, 810], [650, 816], [635, 817], [615, 815], [592, 809], [570, 795], [555, 780],
+    ],
+    eyeShapes: [
+      {
+        upper: [[435, 486], [450, 476], [475, 469], [500, 467], [525, 471], [547, 485], [561, 509]],
+        lower: [[545, 512], [515, 514], [485, 510], [457, 499], [440, 490]],
+        outer: 0,
+      },
+      {
+        upper: [[710, 506], [725, 485], [745, 471], [770, 466], [795, 469], [820, 477], [837, 487]],
+        lower: [[825, 497], [800, 509], [770, 514], [740, 511]],
+        outer: 6,
+      },
+    ],
   },
 }
 
@@ -215,4 +246,43 @@ export function layersToMakeup(layers) {
     m[l.category] = { color: l.product.shades[l.shadeIdx].color, intensity: l.intensity / 100 }
   }
   return m
+}
+
+// ---- Smooth SVG paths from traced points -----------------------------------
+/** Closed Catmull-Rom spline through the points, as an SVG path. */
+export function smoothPath(pts, closed = true) {
+  const n = pts.length
+  const P = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]
+  let d = `M${P(0)[0]} ${P(0)[1]}`
+  const last = closed ? n : n - 1
+  for (let i = 0; i < last; i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2)
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0]} ${p2[1]}`
+  }
+  return closed ? d + 'Z' : d
+}
+
+/** Eye opening (white + iris) polygon. */
+export function eyeOpening(eye) {
+  return [...eye.upper, ...eye.lower]
+}
+
+/**
+ * Eyeshadow area: from the upper lash line up toward the crease, widest in the
+ * middle and swept out a little past the outer corner.
+ */
+export function eyeshadowArea(eye, lift = 30) {
+  const up = eye.upper
+  const n = up.length
+  const outerIsLeft = eye.outer === 0
+  const lifted = up.map(([x, y], i) => {
+    const t = i / (n - 1)
+    const fromOuter = outerIsLeft ? 1 - t : t
+    const h = lift * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, t * 1.1)) ** 0.8) * (0.7 + 0.3 * fromOuter)
+    const sweep = fromOuter > 0.85 ? (outerIsLeft ? -1 : 1) * 10 * (fromOuter - 0.85) / 0.15 : 0
+    return [Math.round(x + sweep), Math.round(y - h)]
+  })
+  return [...up, ...lifted.reverse()]
 }

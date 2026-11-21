@@ -27,6 +27,7 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
   const gender = draft.gender || 'female'
   const [custom, setCustom] = useState('')
   const [toast, setToast] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
 
   const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }))
   const setFace = (k, v) => setDraft((d) => ({ ...d, face: { ...d.face, [k]: v } }))
@@ -34,6 +35,15 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
   const setCtl = (partKey, k, v) =>
     setDraft((d) => ({ ...d, face: { ...d.face, [partKey]: { ...d.face[partKey], [k]: v } } }))
   const resetPart = (partKey) => setFace(partKey, DEFAULT_FACE[partKey])
+  const resetAll = () => {
+    if (!confirmReset) {
+      setConfirmReset(true)
+      setTimeout(() => setConfirmReset(false), 3000)
+      return
+    }
+    setDraft((d) => ({ ...d, face: DEFAULT_FACE }))
+    setConfirmReset(false)
+  }
   const toggleAvoid = (k) =>
     set('avoid', draft.avoid.includes(k) ? draft.avoid.filter((x) => x !== k) : [...draft.avoid, k])
 
@@ -160,7 +170,12 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
 
         {/* ---------- Model customization ---------- */}
         <section className="card">
-          <h3 className="section-title">🧑‍🎨 {t('modelCustom')}</h3>
+          <div className="row between section-head">
+            <h3 className="section-title no-mb">🧑‍🎨 {t('modelCustom')}</h3>
+            <button className={'reset-all' + (confirmReset ? ' confirm' : '')} onClick={resetAll}>
+              ↺ {confirmReset ? t('resetAllConfirm') : t('resetAll')}
+            </button>
+          </div>
           <p className="muted small hint">{t('faceHint')}</p>
           <div className="photo-preview">
             <PhotoModel gender={gender} face={draft.face} highlight={part} />
