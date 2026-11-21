@@ -33,12 +33,29 @@ export const GENDERS = ['female', 'male']
 export const SKIN_TYPES = ['dry', 'oily', 'combo', 'normal', 'sensitive']
 export const INGREDIENTS = ['paraben', 'alcohol', 'fragrance', 'silicone', 'sulfate', 'mineralOil', 'talc']
 
-export const FACE_OPTIONS = {
-  eyes: ['round', 'almond', 'monolid', 'droopy'],
-  eyebrows: ['straight', 'arched', 'soft'],
-  nose: ['small', 'narrow', 'wide'],
-  lips: ['thin', 'full', 'heart'],
-  hair: ['short', 'long', 'bun'],
+// Face sliders are -50..50 (0 = the original photo).
+export const FACE_CONTROLS = {
+  eyes: ['size', 'width', 'height', 'y', 'gap'],
+  brows: ['y', 'length', 'thick'],
+  nose: ['width', 'length'],
+  lips: ['width', 'thick', 'y'],
+}
+export const DEFAULT_FACE = {
+  skinCustom: false,
+  skinBase: 'medium',
+  skinShade: 35,
+  eyes: { size: 0, width: 0, height: 0, y: 0, gap: 0 },
+  brows: { y: 0, length: 0, thick: 0 },
+  nose: { width: 0, length: 0 },
+  lips: { width: 0, thick: 0, y: 0 },
+}
+/** Upgrades an older saved face (shape presets) to the slider format. */
+export function normalizeFace(f = {}) {
+  const out = { ...DEFAULT_FACE, skinBase: f.skinBase || 'medium', skinShade: f.skinShade ?? 35, skinCustom: !!f.skinCustom }
+  for (const k of Object.keys(FACE_CONTROLS)) {
+    out[k] = { ...DEFAULT_FACE[k], ...(f[k] && typeof f[k] === 'object' ? f[k] : {}) }
+  }
+  return out
 }
 
 export const DEFAULT_PROFILE = {
@@ -48,15 +65,7 @@ export const DEFAULT_PROFILE = {
   personalColor: '',
   skinType: '',
   avoid: [],
-  face: {
-    skinBase: 'medium',
-    skinShade: 35,
-    eyes: 'almond',
-    eyebrows: 'straight',
-    nose: 'small',
-    lips: 'full',
-    hair: 'long',
-  },
+  face: DEFAULT_FACE,
 }
 
 // ---- Demo product catalog --------------------------------------------------
@@ -144,33 +153,41 @@ export function webUrl(p) {
 }
 
 // ---- AI photo models -------------------------------------------------------
-// Landmarks are in the source image's pixel space (1254 x 1254).
+// Feature positions measured on each source photo (1254 x 1254 px).
 export const PHOTO_MODELS = {
   female: {
     src: '/models/model-a.webp',
     view: '200 160 854 1000',
-    eyes: [
-      { cx: 494, cy: 470, rx: 72, ry: 30 },
-      { cx: 762, cy: 470, rx: 72, ry: 30 },
-    ],
-    cheeks: [
-      { cx: 448, cy: 670, rx: 78, ry: 52 },
-      { cx: 808, cy: 670, rx: 78, ry: 52 },
-    ],
-    lips: 'M540 790 Q578 752 612 757 Q628 764 644 757 Q678 752 716 790 Q684 836 628 839 Q572 836 540 790Z',
+    landmarks: {
+      brows: [{ cx: 492, cy: 412, rx: 100, ry: 22 }, { cx: 765, cy: 412, rx: 100, ry: 22 }],
+      eyes: [{ cx: 495, cy: 500, rx: 60, ry: 26 }, { cx: 760, cy: 500, rx: 60, ry: 26 }],
+      nose: { cx: 628, cy: 650, rx: 72, ry: 55 },
+      lips: { cx: 628, cy: 795, rx: 92, ry: 46 },
+      cheeks: [{ cx: 448, cy: 670, rx: 78, ry: 52 }, { cx: 808, cy: 670, rx: 78, ry: 52 }],
+    },
+    skin: {
+      face: { cx: 628, cy: 595, rx: 300, ry: 355 },
+      ears: [{ cx: 300, cy: 565, rx: 45, ry: 105 }, { cx: 955, cy: 565, rx: 45, ry: 105 }],
+      neck: { cx: 628, cy: 1080, rx: 300, ry: 190 },
+    },
+    lipPath: 'M540 793 Q578 755 612 760 Q628 767 644 760 Q678 755 716 793 Q684 838 628 841 Q572 838 540 793Z',
   },
   male: {
     src: '/models/model-b.webp',
     view: '200 150 854 1000',
-    eyes: [
-      { cx: 503, cy: 462, rx: 70, ry: 28 },
-      { cx: 765, cy: 462, rx: 70, ry: 28 },
-    ],
-    cheeks: [
-      { cx: 455, cy: 650, rx: 76, ry: 50 },
-      { cx: 815, cy: 650, rx: 76, ry: 50 },
-    ],
-    lips: 'M548 772 Q588 740 620 744 Q635 750 650 744 Q682 740 722 772 Q688 816 635 819 Q582 816 548 772Z',
+    landmarks: {
+      brows: [{ cx: 500, cy: 402, rx: 96, ry: 20 }, { cx: 768, cy: 402, rx: 96, ry: 20 }],
+      eyes: [{ cx: 505, cy: 490, rx: 60, ry: 24 }, { cx: 765, cy: 490, rx: 60, ry: 24 }],
+      nose: { cx: 635, cy: 635, rx: 72, ry: 52 },
+      lips: { cx: 635, cy: 778, rx: 90, ry: 44 },
+      cheeks: [{ cx: 455, cy: 655, rx: 76, ry: 50 }, { cx: 815, cy: 655, rx: 76, ry: 50 }],
+    },
+    skin: {
+      face: { cx: 635, cy: 580, rx: 300, ry: 345 },
+      ears: [{ cx: 310, cy: 560, rx: 45, ry: 100 }, { cx: 960, cy: 555, rx: 45, ry: 100 }],
+      neck: { cx: 635, cy: 1040, rx: 300, ry: 200 },
+    },
+    lipPath: 'M548 775 Q588 742 620 746 Q635 752 650 746 Q682 742 722 775 Q688 818 635 821 Q582 818 548 775Z',
   },
 }
 

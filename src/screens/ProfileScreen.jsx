@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
-import ModelFace from '../components/ModelFace.jsx'
+import PhotoModel from '../components/PhotoModel.jsx'
 import { LANGUAGES } from '../i18n.js'
 import {
-  FACE_OPTIONS,
+  DEFAULT_FACE,
+  FACE_CONTROLS,
   GENDERS,
   INGREDIENTS,
   PERSONAL_COLORS,
@@ -23,11 +24,16 @@ const PC_SWATCH = {
 export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLanguage, onLogout }) {
   const [draft, setDraft] = useState(profile)
   const [part, setPart] = useState('eyes')
+  const gender = draft.gender || 'female'
   const [custom, setCustom] = useState('')
   const [toast, setToast] = useState(false)
 
   const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }))
   const setFace = (k, v) => setDraft((d) => ({ ...d, face: { ...d.face, [k]: v } }))
+  const setSkin = (patch) => setDraft((d) => ({ ...d, face: { ...d.face, ...patch, skinCustom: true } }))
+  const setCtl = (partKey, k, v) =>
+    setDraft((d) => ({ ...d, face: { ...d.face, [partKey]: { ...d.face[partKey], [k]: v } } }))
+  const resetPart = (partKey) => setFace(partKey, DEFAULT_FACE[partKey])
   const toggleAvoid = (k) =>
     set('avoid', draft.avoid.includes(k) ? draft.avoid.filter((x) => x !== k) : [...draft.avoid, k])
 
@@ -155,57 +161,79 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
         {/* ---------- Model customization ---------- */}
         <section className="card">
           <h3 className="section-title">🧑‍🎨 {t('modelCustom')}</h3>
-          <div className="model-preview">
-            <ModelFace face={draft.face} size={170} />
-          </div>
-
-          <p className="label">{t('skinBase')}</p>
-          <div className="base-row">
-            {Object.keys(SKIN_BASES).map((k) => (
-              <button
-                key={k}
-                className={'base-btn' + (draft.face.skinBase === k ? ' on' : '')}
-                onClick={() => setFace('skinBase', k)}
-              >
-                <i style={{ background: skinColor(k, 40) }} />
-                {t(k)}
-              </button>
-            ))}
-          </div>
-
-          <p className="label">{t('skinShade')}</p>
-          <div className="skin-slider">
-            <span className="sw" style={{ background: skinColor(draft.face.skinBase, draft.face.skinShade) }} />
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={draft.face.skinShade}
-              onChange={(e) => setFace('skinShade', +e.target.value)}
-              className="range skin"
-              style={{ background: `linear-gradient(90deg, ${a}, ${b})` }}
-            />
+          <p className="muted small hint">{t('faceHint')}</p>
+          <div className="photo-preview">
+            <PhotoModel gender={gender} face={draft.face} highlight={part} />
+            <span className="detect-tag">✓ {t('detected')}</span>
           </div>
 
           <div className="part-tabs">
-            {Object.keys(FACE_OPTIONS).map((k) => (
+            {[...Object.keys(FACE_CONTROLS), 'skin'].map((k) => (
               <button key={k} className={part === k ? 'on' : ''} onClick={() => setPart(k)}>
-                {t(k)}
+                {t(k === 'brows' ? 'eyebrows' : k === 'skin' ? 'skinTone' : k)}
               </button>
             ))}
           </div>
-          <div className="option-grid">
-            {FACE_OPTIONS[part].map((opt) => (
-              <button
-                key={opt}
-                className={'option' + (draft.face[part] === opt ? ' on' : '')}
-                onClick={() => setFace(part, opt)}
-              >
-                <ModelFace face={{ ...draft.face, [part]: opt }} size={56} />
-                <span>{t('shapes.' + opt)}</span>
+
+          {part === 'skin' ? (
+            <div className="ctl-list">
+              <div className="base-row">
+                {Object.keys(SKIN_BASES).map((k) => (
+                  <button
+                    key={k}
+                    className={'base-btn' + (draft.face.skinCustom && draft.face.skinBase === k ? ' on' : '')}
+                    onClick={() => setSkin({ skinBase: k })}
+                  >
+                    <i style={{ background: skinColor(k, 40) }} />
+                    {t(k)}
+                  </button>
+                ))}
+              </div>
+              <p className="label">{t('skinShade')}</p>
+              <div className="skin-slider">
+                <span className="sw" style={{ background: skinColor(draft.face.skinBase, draft.face.skinShade) }} />
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={draft.face.skinShade}
+                  onChange={(e) => setSkin({ skinShade: +e.target.value })}
+                  className="range skin"
+                  style={{ background: `linear-gradient(90deg, ${a}, ${b})` }}
+                />
+              </div>
+              <button className="reset-btn" onClick={() => setFace('skinCustom', false)} disabled={!draft.face.skinCustom}>
+                ↺ {t('originalSkin')}
               </button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="ctl-list">
+              {FACE_CONTROLS[part].map((k) => {
+                const v = draft.face[part][k]
+                return (
+                  <div key={k} className="ctl">
+                    <div className="ctl-head">
+                      <span>{t('ctl.' + k)}</span>
+                      <span className="muted small">{v > 0 ? '+' + v : v}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-50"
+                      max="50"
+                      value={v}
+                      onChange={(e) => setCtl(part, k, +e.target.value)}
+                      onDoubleClick={() => setCtl(part, k, 0)}
+                      className="range center"
+                      style={{ '--from': `${50 + Math.min(0, v)}%`, '--to': `${50 + Math.max(0, v)}%` }}
+                    />
+                  </div>
+                )
+              })}
+              <button className="reset-btn" onClick={() => resetPart(part)}>
+                ↺ {t('reset')}
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="card settings">

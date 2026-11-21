@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { makeT } from './i18n.js'
-import { DEFAULT_PROFILE, makeLayer, upsertLayer } from './data.js'
+import { DEFAULT_PROFILE, makeLayer, normalizeFace, upsertLayer } from './data.js'
 import LanguageScreen from './screens/LanguageScreen.jsx'
 import LoginScreen from './screens/LoginScreen.jsx'
 import HomeScreen from './screens/HomeScreen.jsx'
@@ -26,7 +26,7 @@ export default function App() {
   const [profile, setProfile] = useState({
     ...DEFAULT_PROFILE,
     ...saved.profile,
-    face: { ...DEFAULT_PROFILE.face, ...saved.profile?.face },
+    face: normalizeFace(saved.profile?.face),
   })
   const [recent, setRecent] = useState(saved.recent || [])
   const [layers, setLayers] = useState(saved.layers || [])

@@ -14,7 +14,7 @@ export default function HomeScreen({ t, profile, recent, go, openProduct }) {
 
       <section className="card profile-card" onClick={() => go('profile')}>
         <div className="avatar">
-          <PhotoModel gender={profile.gender || 'female'} />
+          <PhotoModel gender={profile.gender || 'female'} face={profile.face} />
         </div>
         <div className="grow">
           <p className="muted small">{t('hello')} 👋</p>

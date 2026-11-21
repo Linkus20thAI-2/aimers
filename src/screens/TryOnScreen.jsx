@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
-import ModelFace from '../components/ModelFace.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
 import { useCamera } from './CameraScreen.jsx'
 import { layersToMakeup, makeLayer, upsertLayer } from '../data.js'
 
 export default function TryOnScreen({ t, profile, layers, setLayers, recent, focus, onBack }) {
   const [mode, setMode] = useState('model') // model | face
-  const [modelKind, setModelKind] = useState('photo') // photo | avatar
   const [selected, setSelected] = useState(focus || layers[layers.length - 1]?.id)
   const [peek, setPeek] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -50,27 +48,11 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
 
       <div className="tryon-stage">
         {mode === 'model' ? (
-          modelKind === 'photo' ? (
-            <PhotoModel gender={gender} makeup={makeup} />
-          ) : (
-            <div className="model-stage">
-              <ModelFace face={profile.face} makeup={makeup} size={230} />
-            </div>
-          )
+          <PhotoModel gender={gender} face={profile.face} makeup={makeup} />
         ) : (
           <LiveFace t={t} makeup={makeup} />
         )}
 
-        {mode === 'model' && (
-          <div className="model-switch">
-            <button className={modelKind === 'photo' ? 'on' : ''} onClick={() => setModelKind('photo')}>
-              {t('photoModel')}
-            </button>
-            <button className={modelKind === 'avatar' ? 'on' : ''} onClick={() => setModelKind('avatar')}>
-              {t('avatar')}
-            </button>
-          </div>
-        )}
         {layers.length > 0 && (
           <button className="peek-btn" {...peekHandlers}>
             ◐ {t('holdOriginal')}
