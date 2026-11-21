@@ -17,7 +17,7 @@ export default function LoginScreen({ t, onLogin, onBack }) {
       <TopBar title={t('login')} onBack={onBack} />
       <div className="center-col login-body">
         <Logo size={56} />
-        <h1 className="brand small-brand">aimers</h1>
+        <h1 className="brand small-brand">TESTY</h1>
         <form className="card full form" onSubmit={submit}>
           <label className="field">
             <span>{t('email')}</span>
