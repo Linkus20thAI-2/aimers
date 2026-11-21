@@ -379,8 +379,8 @@ input { font: inherit; }
 /* ---------- Photo face editor ---------- */
 .hint { margin: -4px 0 10px; line-height: 1.45; }
 .photo-preview {
-  position: sticky; top: 44px; z-index: 5;
-  height: 260px; border-radius: 18px; overflow: hidden; background: #f4f5f7;
+  position: relative;
+  height: 240px; border-radius: 18px; overflow: hidden; background: #f4f5f7;
 }
 .photo-preview .photo-model { position: absolute; }
 .detect-tag {
