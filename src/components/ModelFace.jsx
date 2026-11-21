@@ -93,9 +93,9 @@ export default function ModelFace({ face, makeup = {}, size = 220 }) {
   const skin = skinColor(face.skinBase, face.skinShade)
   const shadow = darken(skin, 0.12)
   const naturalLip = mix(skin, '#b5546a', 0.45)
-  const { lip, blush, eye, intensity = 0.7 } = makeup
+  const { lip, blush, eye } = makeup
   const lips = lipPaths(face.lips)
-  const lipColor = lip ? mix(naturalLip, lip, Math.min(1, intensity + 0.15)) : naturalLip
+  const lipColor = lip ? mix(naturalLip, lip.color, Math.min(1, lip.intensity + 0.15)) : naturalLip
 
   return (
     <svg viewBox="0 0 200 240" width={size} height={size * 1.2} role="img" aria-label="model face">
@@ -116,17 +116,17 @@ export default function ModelFace({ face, makeup = {}, size = 220 }) {
 
       {/* eyeshadow */}
       {eye && (
-        <g opacity={intensity * 0.7}>
-          <ellipse cx="76" cy="113" rx="15" ry="7" fill={eye} />
-          <ellipse cx="124" cy="113" rx="15" ry="7" fill={eye} />
+        <g opacity={eye.intensity * 0.7}>
+          <ellipse cx="76" cy="113" rx="15" ry="7" fill={eye.color} />
+          <ellipse cx="124" cy="113" rx="15" ry="7" fill={eye.color} />
         </g>
       )}
 
       {/* blush */}
       {blush && (
-        <g opacity={intensity * 0.55}>
-          <ellipse cx="66" cy="150" rx="15" ry="9" fill={blush} filter="url(#soft)" />
-          <ellipse cx="134" cy="150" rx="15" ry="9" fill={blush} filter="url(#soft)" />
+        <g opacity={blush.intensity * 0.55}>
+          <ellipse cx="66" cy="150" rx="15" ry="9" fill={blush.color} filter="url(#soft)" />
+          <ellipse cx="134" cy="150" rx="15" ry="9" fill={blush.color} filter="url(#soft)" />
         </g>
       )}
       <defs>

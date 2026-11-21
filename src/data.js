@@ -29,6 +29,7 @@ export function darken(hex, amt) {
 // ---- Profile options -----------------------------------------------------
 export const TONE_NUMBERS = ['13', '17', '19', '21', '23', '25', '27', '29']
 export const PERSONAL_COLORS = ['spring', 'summer', 'autumn', 'winter']
+export const GENDERS = ['female', 'male']
 export const SKIN_TYPES = ['dry', 'oily', 'combo', 'normal', 'sensitive']
 export const INGREDIENTS = ['paraben', 'alcohol', 'fragrance', 'silicone', 'sulfate', 'mineralOil', 'talc']
 
@@ -42,6 +43,7 @@ export const FACE_OPTIONS = {
 
 export const DEFAULT_PROFILE = {
   nickname: '',
+  gender: '',
   toneNumber: '',
   personalColor: '',
   skinType: '',
@@ -139,4 +141,61 @@ export function oliveYoungUrl(p) {
 }
 export function webUrl(p) {
   return 'https://www.google.com/search?q=' + encodeURIComponent(`${p.brand} ${p.name} 상세페이지`.trim())
+}
+
+// ---- AI photo models -------------------------------------------------------
+// Landmarks are in the source image's pixel space (1254 x 1254).
+export const PHOTO_MODELS = {
+  female: {
+    src: '/models/model-a.webp',
+    view: '200 160 854 1000',
+    eyes: [
+      { cx: 494, cy: 470, rx: 72, ry: 30 },
+      { cx: 762, cy: 470, rx: 72, ry: 30 },
+    ],
+    cheeks: [
+      { cx: 448, cy: 670, rx: 78, ry: 52 },
+      { cx: 808, cy: 670, rx: 78, ry: 52 },
+    ],
+    lips: 'M540 790 Q578 752 612 757 Q628 764 644 757 Q678 752 716 790 Q684 836 628 839 Q572 836 540 790Z',
+  },
+  male: {
+    src: '/models/model-b.webp',
+    view: '200 150 854 1000',
+    eyes: [
+      { cx: 503, cy: 462, rx: 70, ry: 28 },
+      { cx: 765, cy: 462, rx: 70, ry: 28 },
+    ],
+    cheeks: [
+      { cx: 455, cy: 650, rx: 76, ry: 50 },
+      { cx: 815, cy: 650, rx: 76, ry: 50 },
+    ],
+    lips: 'M548 772 Q588 740 620 744 Q635 750 650 744 Q682 740 722 772 Q688 816 635 819 Q582 816 548 772Z',
+  },
+}
+
+// ---- Makeup layers ---------------------------------------------------------
+// A layer = one product applied on the face. One layer per category.
+export function makeLayer(product, shadeIdx = 0) {
+  return {
+    id: product.category,
+    category: product.category,
+    product,
+    shadeIdx,
+    intensity: 70,
+    visible: true,
+  }
+}
+export function upsertLayer(layers, layer) {
+  const rest = layers.filter((l) => l.category !== layer.category)
+  return [...rest, layer]
+}
+/** { lip: {color, intensity}, blush: ..., eye: ... } from visible layers. */
+export function layersToMakeup(layers) {
+  const m = {}
+  for (const l of layers) {
+    if (!l.visible) continue
+    m[l.category] = { color: l.product.shades[l.shadeIdx].color, intensity: l.intensity / 100 }
+  }
+  return m
 }

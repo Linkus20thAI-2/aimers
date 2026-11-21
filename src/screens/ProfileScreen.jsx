@@ -4,6 +4,7 @@ import ModelFace from '../components/ModelFace.jsx'
 import { LANGUAGES } from '../i18n.js'
 import {
   FACE_OPTIONS,
+  GENDERS,
   INGREDIENTS,
   PERSONAL_COLORS,
   SKIN_BASES,
@@ -60,6 +61,15 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
             <span>{t('nickname')}</span>
             <input value={draft.nickname} onChange={(e) => set('nickname', e.target.value)} />
           </label>
+
+          <p className="label">{t('gender')}</p>
+          <div className="chip-grid">
+            {GENDERS.map((g) => (
+              <button key={g} className={'pick' + (draft.gender === g ? ' on' : '')} onClick={() => set('gender', g)}>
+                {t(g)}
+              </button>
+            ))}
+          </div>
 
           <p className="label">{t('toneNumber')}</p>
           <div className="chip-grid">

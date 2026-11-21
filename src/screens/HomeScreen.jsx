@@ -1,5 +1,5 @@
 import Logo from '../components/Logo.jsx'
-import ModelFace from '../components/ModelFace.jsx'
+import PhotoModel from '../components/PhotoModel.jsx'
 
 export default function HomeScreen({ t, profile, recent, go, openProduct }) {
   return (
@@ -14,7 +14,7 @@ export default function HomeScreen({ t, profile, recent, go, openProduct }) {
 
       <section className="card profile-card" onClick={() => go('profile')}>
         <div className="avatar">
-          <ModelFace face={profile.face} size={80} />
+          <PhotoModel gender={profile.gender || 'female'} />
         </div>
         <div className="grow">
           <p className="muted small">{t('hello')} 👋</p>
