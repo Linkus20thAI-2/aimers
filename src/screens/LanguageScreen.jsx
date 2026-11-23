@@ -6,7 +6,7 @@ export default function LanguageScreen({ t, lang, onPick, onNext }) {
     <div className="screen center-col lang-screen">
       <div className="hero">
         <Logo size={72} />
-        <h1 className="brand">Tester</h1>
+        <h1 className="brand">TESTER</h1>
         <p className="muted">{t('tagline')}</p>
       </div>
       <div className="card full">

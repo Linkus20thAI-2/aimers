@@ -7,7 +7,7 @@ export default function HomeScreen({ t, profile, recent, go, openProduct }) {
       <header className="home-head">
         <div className="row gap8">
           <Logo size={32} />
-          <span className="brand tiny-brand">Tester</span>
+          <span className="brand tiny-brand">TESTER</span>
         </div>
         <button className="icon-btn" onClick={() => go('profile')} aria-label={t('myProfile')}>⚙</button>
       </header>
