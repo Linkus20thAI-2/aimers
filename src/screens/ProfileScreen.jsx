@@ -2,11 +2,11 @@ import { useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
 import { LANGUAGES } from '../i18n.js'
+import { AVOID_GROUPS, AVOID_KEYS, avoidLabel } from '../ingredients.js'
 import {
   DEFAULT_FACE,
   FACE_CONTROLS,
   GENDERS,
-  INGREDIENTS,
   PERSONAL_COLORS,
   SKIN_BASES,
   SKIN_TYPES,
@@ -53,7 +53,7 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
     setTimeout(() => setToast(false), 1400)
   }
 
-  const ingLabel = (k) => (k.startsWith('custom:') ? k.slice(7) : t('ing.' + k))
+  const ingLabel = (k) => avoidLabel(k, lang)
   const customs = draft.avoid.filter((a) => a.startsWith('custom:'))
   const [a, b] = SKIN_BASES[draft.face.skinBase]
 
@@ -136,12 +136,14 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
         {/* ---------- Avoid ingredients ---------- */}
         <section className="card">
           <h3 className="section-title">🚫 {t('avoid')}</h3>
+          <p className="muted small hint">{t('avoidHint')}</p>
           <div className="chip-grid">
-            {INGREDIENTS.map((k) => (
+            {AVOID_KEYS.map((k) => (
               <button
                 key={k}
                 className={'pick warn' + (draft.avoid.includes(k) ? ' on' : '')}
                 onClick={() => toggleAvoid(k)}
+                title={AVOID_GROUPS[k].examples}
               >
                 {ingLabel(k)}
               </button>

@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import { DEFAULT_FACE, PHOTO_MODELS, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
 import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
 
@@ -7,11 +7,41 @@ import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
  * stacked SVG layers on top, using shapes traced on the photo.
  * Layer order (bottom → top): eyeshadow, blush, lip.
  */
-export default function PhotoModel({ gender = 'female', face, makeup = {}, highlight, className = '' }) {
+export default function PhotoModel({ gender = 'female', face, makeup = {}, highlight, onPaint, className = '' }) {
   const m = PHOTO_MODELS[gender] || PHOTO_MODELS.female
-  const href = useFaceImage(gender, face)
+  const href = useFaceImage(gender, face, makeup.base)
+  const svgRef = useRef(null)
+  const drawing = useRef(false)
+
+  // Concealer painting: pointer position → photo pixel coordinates.
+  const toPhoto = (e) => {
+    const svg = svgRef.current
+    const pt = svg.createSVGPoint()
+    pt.x = e.clientX
+    pt.y = e.clientY
+    const q = pt.matrixTransform(svg.getScreenCTM().inverse())
+    return [Math.round(q.x), Math.round(q.y)]
+  }
+  const paintHandlers = onPaint
+    ? {
+        onPointerDown: (e) => {
+          drawing.current = true
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+          onPaint('start', toPhoto(e))
+        },
+        onPointerMove: (e) => drawing.current && onPaint('move', toPhoto(e)),
+        onPointerUp: () => {
+          drawing.current = false
+          onPaint('end')
+        },
+        onPointerCancel: () => {
+          drawing.current = false
+          onPaint('end')
+        },
+      }
+    : {}
   const uid = useId().replace(/:/g, '')
-  const { eye, blush, lip } = makeup
+  const { eye, blush, lip, concealer } = makeup
   const L = m.landmarks
 
   const shapes = useMemo(
@@ -30,7 +60,15 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
   const hl = { eyes: warps.slice(0, 2), brows: warps.slice(2, 4), nose: [warps[4]], lips: [lipW] }[highlight] || []
 
   return (
-    <svg className={'photo-model ' + className} viewBox={m.view} preserveAspectRatio="xMidYMid slice" role="img" aria-label="AI model">
+    <svg
+      ref={svgRef}
+      className={'photo-model ' + className + (onPaint ? ' painting' : '')}
+      viewBox={m.view}
+      preserveAspectRatio="xMidYMid slice"
+      role="img"
+      aria-label="AI model"
+      {...paintHandlers}
+    >
       <defs>
         <filter id={`e${uid}`} x="-30%" y="-60%" width="160%" height="220%">
           <feGaussianBlur stdDeviation="6" />
@@ -40,6 +78,9 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         </filter>
         <filter id={`l${uid}`} x="-10%" y="-20%" width="120%" height="140%">
           <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+        <filter id={`k${uid}`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5" />
         </filter>
         <filter id={`m${uid}`}>
           <feGaussianBlur stdDeviation="1.5" />
@@ -54,6 +95,22 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
       </defs>
 
       <image href={href} x="0" y="0" width="1254" height="1254" />
+
+      {concealer && concealer.strokes.length > 0 && (
+        <g className="mk-layer" opacity={concealer.intensity * 0.8} filter={`url(#k${uid})`}>
+          {concealer.strokes.map((st, i) => (
+            <path
+              key={i}
+              d={st.pts.length === 1 ? `M${st.pts[0][0]} ${st.pts[0][1]}h0.1` : 'M' + st.pts.map((q) => q.join(' ')).join(' L')}
+              fill="none"
+              stroke={concealer.color}
+              strokeWidth={st.size}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))}
+        </g>
+      )}
 
       {eye &&
         shapes.eyes.map((s, i) => (

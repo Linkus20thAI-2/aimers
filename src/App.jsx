@@ -83,6 +83,7 @@ export default function App() {
         {screen === 'home' && (
           <HomeScreen
             t={t}
+            lang={lang}
             profile={profile}
             recent={recent}
             go={go}
@@ -95,6 +96,7 @@ export default function App() {
         {screen === 'camera' && (
           <CameraScreen
             t={t}
+            lang={lang}
             profile={profile}
             product={product}
             onFound={onFound}

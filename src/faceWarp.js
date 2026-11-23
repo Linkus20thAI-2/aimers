@@ -5,7 +5,7 @@
 // eyes, headband and background stay as they are.
 
 import { useEffect, useRef, useState } from 'react'
-import { PHOTO_MODELS, skinColor } from './data.js'
+import { DEFAULT_FACE, PHOTO_MODELS, skinColor } from './data.js'
 
 const SRC_SIZE = 1254
 const WORK = SRC_SIZE // render at the photo's native resolution
@@ -63,7 +63,7 @@ function loadSource(src, model) {
           const ctx = cv.getContext('2d', { willReadFrequently: true })
           ctx.drawImage(img, 0, 0, WORK, WORK)
           const { data } = ctx.getImageData(0, 0, WORK, WORK)
-          resolve({ data, skin: skinMask(data, model), ref: refColor(data, model) })
+          resolve({ data, skin: skinMask(data, model), lips: lipMask(model), ref: refColor(data, model) })
         }
         img.onerror = reject
         img.src = src
@@ -105,6 +105,17 @@ function skinMask(d, model) {
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) m[y * WORK + x] *= 1 - ell(x, y, e, 0.5)
   }
+  return m
+}
+
+/** 1 on the lips (soft edge), used to keep foundation off them. */
+function lipMask(model) {
+  const m = new Float32Array(WORK * WORK)
+  const l = model.landmarks.lips
+  const e = { cx: l.cx * K, cy: l.cy * K, rx: l.rx * K * 1.02, ry: l.ry * K * 1.05 }
+  for (let y = Math.max(0, (e.cy - e.ry) | 0); y <= Math.min(WORK - 1, e.cy + e.ry); y++)
+    for (let x = Math.max(0, (e.cx - e.rx) | 0); x <= Math.min(WORK - 1, e.cx + e.rx); x++)
+      m[y * WORK + x] = ell(x, y, e, 0.35)
   return m
 }
 
@@ -151,21 +162,26 @@ function hexRgb(h) {
 }
 
 // ---- render ----------------------------------------------------------------
-function render(src, face, model, out) {
-  const { data, skin, ref } = src
+function render(src, face, model, out, foundation) {
+  const { data, skin, lips, ref } = src
   const W = WORK
 
-  // 1. skin tone (applied on the source, before warping)
+  // 1. skin tone, then foundation / cushion on top (both on the source, before warping)
   let base = data
-  if (face.skinCustom) {
-    const tgt = hexRgb(skinColor(face.skinBase, face.skinShade))
-    const ratio = tgt.map((t, i) => t / ref[i])
+  const skinRef = face.skinCustom ? hexRgb(skinColor(face.skinBase, face.skinShade)) : ref
+  const r1 = face.skinCustom ? skinRef.map((t, i) => t / ref[i]) : null
+  const r2 = foundation ? hexRgb(foundation.color).map((t, i) => t / skinRef[i]) : null
+  const fw = foundation ? Math.min(1, foundation.intensity) * 0.85 : 0
+  if (r1 || r2) {
     base = new Uint8ClampedArray(data.length)
     for (let p = 0, i = 0; p < skin.length; p++, i += 4) {
       const w = skin[p]
-      base[i] = data[i] * (1 + w * (ratio[0] - 1))
-      base[i + 1] = data[i + 1] * (1 + w * (ratio[1] - 1))
-      base[i + 2] = data[i + 2] * (1 + w * (ratio[2] - 1))
+      for (let c = 0; c < 3; c++) {
+        let k = 1
+        if (r1) k *= 1 + w * (r1[c] - 1)
+        if (r2) k *= 1 + w * fw * (1 - lips[p]) * (r2[c] - 1)
+        base[i + c] = data[i + c] * k
+      }
       base[i + 3] = 255
     }
   }
@@ -230,14 +246,14 @@ export function isDefaultFace(face) {
  * Returns an image URL of the model photo with the face customization applied.
  * Falls back to the original photo while rendering (or if nothing is changed).
  */
-export function useFaceImage(gender, face) {
+export function useFaceImage(gender, face, foundation) {
   const model = PHOTO_MODELS[gender] || PHOTO_MODELS.female
   const [url, setUrl] = useState(model.src)
   const urlRef = useRef(null)
-  const key = face ? JSON.stringify(face) : ''
+  const key = JSON.stringify([face || null, foundation || null])
 
   useEffect(() => {
-    if (!face || isDefaultFace(face)) {
+    if (!foundation && (!face || isDefaultFace(face))) {
       setUrl(model.src)
       return
     }
@@ -249,7 +265,7 @@ export function useFaceImage(gender, face) {
       cv.width = cv.height = WORK
       const ctx = cv.getContext('2d')
       const out = ctx.createImageData(WORK, WORK)
-      render(src, face, model, out)
+      render(src, face || DEFAULT_FACE, model, out, foundation)
       ctx.putImageData(out, 0, 0)
       cv.toBlob(
         (blob) => {

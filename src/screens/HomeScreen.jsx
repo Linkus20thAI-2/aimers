@@ -1,7 +1,8 @@
 import Logo from '../components/Logo.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
+import { avoidLabel } from '../ingredients.js'
 
-export default function HomeScreen({ t, profile, recent, go, openProduct }) {
+export default function HomeScreen({ t, lang, profile, recent, go, openProduct }) {
   return (
     <div className="screen home">
       <header className="home-head">
@@ -31,7 +32,7 @@ export default function HomeScreen({ t, profile, recent, go, openProduct }) {
             </span>
           </div>
           {profile.avoid.length > 0 && (
-            <p className="small avoid-line">🚫 {profile.avoid.map((a) => (a.startsWith('custom:') ? a.slice(7) : t('ing.' + a))).join(', ')}</p>
+            <p className="small avoid-line">🚫 {profile.avoid.map((a) => avoidLabel(a, lang)).join(', ')}</p>
           )}
         </div>
         <span className="edit-link">{t('edit')} ›</span>

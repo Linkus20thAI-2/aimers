@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
 import { useCamera } from './CameraScreen.jsx'
-import { layersToMakeup, makeLayer, upsertLayer } from '../data.js'
+import { layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
 
 export default function TryOnScreen({ t, profile, layers, setLayers, recent, focus, onBack }) {
   const [mode, setMode] = useState('model') // model | face
   const [selected, setSelected] = useState(focus || layers[layers.length - 1]?.id)
   const [peek, setPeek] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [brush, setBrush] = useState(36)
+  const strokeRef = useRef(null)
 
   const gender = profile.gender || 'female'
   const makeup = peek ? {} : layersToMakeup(layers)
@@ -25,7 +27,27 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
     setSelected(layer.id)
     setAdding(false)
   }
-  const addable = recent.filter((p) => !layers.some((l) => l.product.id === p.id))
+  const addable = recent.filter((p) => tryOnMode(p.category) !== 'swatch' && !layers.some((l) => l.product.id === p.id))
+
+  // Concealer: drag on the model to dab it on.
+  const painting = mode === 'model' && active && tryOnMode(active.category) === 'paint'
+  const onPaint = (type, pt) => {
+    if (!active) return
+    if (type === 'start') {
+      strokeRef.current = { size: brush, pts: [pt] }
+      update(active.id, { strokes: [...(active.strokes || []), strokeRef.current], visible: true })
+    } else if (type === 'move' && strokeRef.current) {
+      const last = strokeRef.current.pts[strokeRef.current.pts.length - 1]
+      if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 4) return
+      strokeRef.current = { ...strokeRef.current, pts: [...strokeRef.current.pts, pt] }
+      const cur = strokeRef.current
+      setLayers((ls) =>
+        ls.map((l) => (l.id === active.id ? { ...l, strokes: [...l.strokes.slice(0, -1), cur] } : l)),
+      )
+    } else if (type === 'end') {
+      strokeRef.current = null
+    }
+  }
 
   const peekHandlers = {
     onPointerDown: () => setPeek(true),
@@ -48,11 +70,12 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
 
       <div className="tryon-stage">
         {mode === 'model' ? (
-          <PhotoModel gender={gender} face={profile.face} makeup={makeup} />
+          <PhotoModel gender={gender} face={profile.face} makeup={makeup} onPaint={painting ? onPaint : undefined} />
         ) : (
           <LiveFace t={t} makeup={makeup} />
         )}
 
+        {painting && <p className="paint-hint">🖌 {t('paintHint')}</p>}
         {layers.length > 0 && (
           <button className="peek-btn" {...peekHandlers}>
             ◐ {t('holdOriginal')}
@@ -134,6 +157,35 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
               className="range"
               style={{ '--fill': `${active.intensity}%` }}
             />
+            {tryOnMode(active.category) === 'paint' && (
+              <div className="paint-tools">
+                {mode === 'face' && <p className="note">{t('paintModelOnly')}</p>}
+                <p className="label">
+                  {t('brush')} · {brush}
+                </p>
+                <input
+                  type="range"
+                  min="14"
+                  max="80"
+                  value={brush}
+                  onChange={(e) => setBrush(+e.target.value)}
+                  className="range"
+                  style={{ '--fill': `${((brush - 14) / 66) * 100}%` }}
+                />
+                <div className="row gap8 paint-btns">
+                  <button
+                    className="btn outline"
+                    disabled={!active.strokes?.length}
+                    onClick={() => update(active.id, { strokes: active.strokes.slice(0, -1) })}
+                  >
+                    ↶ {t('undo')}
+                  </button>
+                  <button className="btn outline" disabled={!active.strokes?.length} onClick={() => update(active.id, { strokes: [] })}>
+                    ✕ {t('clearPaint')}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -143,13 +195,14 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
 
 function LiveFace({ t, makeup }) {
   const { videoRef, error } = useCamera('user')
-  const { lip, blush, eye } = makeup
+  const { lip, blush, eye, base } = makeup
   return (
     <div className="live-face">
       <video ref={videoRef} playsInline muted className="mirror" />
       {error && <div className="vf-placeholder vf-error">{t('cameraDenied')}</div>}
       {/* Approximate placement guide until real face-landmark AR is wired in. */}
       <div className="face-guide">
+        {base && <span className="ov base" style={{ background: base.color, opacity: base.intensity * 0.45 }} />}
         {eye && (
           <>
             <span className="ov lid l" style={{ background: eye.color, opacity: eye.intensity * 0.5 }} />
