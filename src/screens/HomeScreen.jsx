@@ -1,20 +1,21 @@
 import Logo from '../components/Logo.jsx'
-import ModelFace from '../components/ModelFace.jsx'
+import PhotoModel from '../components/PhotoModel.jsx'
+import { avoidLabel } from '../ingredients.js'
 
-export default function HomeScreen({ t, profile, recent, go, openProduct }) {
+export default function HomeScreen({ t, lang, profile, recent, go, openProduct }) {
   return (
     <div className="screen home">
       <header className="home-head">
         <div className="row gap8">
           <Logo size={32} />
-          <span className="brand tiny-brand">aimers</span>
+          <span className="brand tiny-brand">TESTER</span>
         </div>
         <button className="icon-btn" onClick={() => go('profile')} aria-label={t('myProfile')}>⚙</button>
       </header>
 
       <section className="card profile-card" onClick={() => go('profile')}>
         <div className="avatar">
-          <ModelFace face={profile.face} size={80} />
+          <PhotoModel gender={profile.gender || 'female'} face={profile.face} />
         </div>
         <div className="grow">
           <p className="muted small">{t('hello')} 👋</p>
@@ -31,7 +32,7 @@ export default function HomeScreen({ t, profile, recent, go, openProduct }) {
             </span>
           </div>
           {profile.avoid.length > 0 && (
-            <p className="small avoid-line">🚫 {profile.avoid.map((a) => (a.startsWith('custom:') ? a.slice(7) : t('ing.' + a))).join(', ')}</p>
+            <p className="small avoid-line">🚫 {profile.avoid.map((a) => avoidLabel(a, lang)).join(', ')}</p>
           )}
         </div>
         <span className="edit-link">{t('edit')} ›</span>

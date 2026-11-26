@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { makeT } from './i18n.js'
-import { DEFAULT_PROFILE } from './data.js'
+import { DEFAULT_PROFILE, makeLayer, normalizeFace } from './data.js'
 import LanguageScreen from './screens/LanguageScreen.jsx'
 import LoginScreen from './screens/LoginScreen.jsx'
 import HomeScreen from './screens/HomeScreen.jsx'
 import CameraScreen from './screens/CameraScreen.jsx'
 import TryOnScreen from './screens/TryOnScreen.jsx'
 import ProfileScreen from './screens/ProfileScreen.jsx'
+import SignupScreen from './screens/SignupScreen.jsx'
 
 const KEY = 'aimers-state-v1'
 
@@ -25,15 +26,19 @@ export default function App() {
   const [profile, setProfile] = useState({
     ...DEFAULT_PROFILE,
     ...saved.profile,
-    face: { ...DEFAULT_PROFILE.face, ...saved.profile?.face },
+    face: normalizeFace(saved.profile?.face),
   })
   const [recent, setRecent] = useState(saved.recent || [])
-  const [screen, setScreen] = useState(!saved.lang ? 'language' : !saved.user ? 'login' : 'home')
+  const [layers, setLayers] = useState(saved.layers || [])
+  const [focus, setFocus] = useState(null)
+  const [screen, setScreen] = useState(
+    !saved.lang ? 'language' : !saved.user ? 'login' : !saved.profile?.gender ? 'signup' : 'home',
+  )
   const [product, setProduct] = useState(null)
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify({ lang, user, profile, recent }))
-  }, [lang, user, profile, recent])
+    localStorage.setItem(KEY, JSON.stringify({ lang, user, profile, recent, layers }))
+  }, [lang, user, profile, recent, layers])
 
   useEffect(() => {
     if (lang) document.documentElement.lang = lang
@@ -60,6 +65,17 @@ export default function App() {
             onLogin={(u) => {
               setUser(u)
               if (!profile.nickname) setProfile((p) => ({ ...p, nickname: u.name }))
+              go(profile.gender ? 'home' : 'signup')
+            }}
+          />
+        )}
+        {screen === 'signup' && (
+          <SignupScreen
+            t={t}
+            profile={profile}
+            onBack={() => go('login')}
+            onDone={(info) => {
+              setProfile((p) => ({ ...p, ...info, nickname: info.nickname || p.nickname }))
               go('home')
             }}
           />
@@ -67,6 +83,7 @@ export default function App() {
         {screen === 'home' && (
           <HomeScreen
             t={t}
+            lang={lang}
             profile={profile}
             recent={recent}
             go={go}
@@ -79,16 +96,30 @@ export default function App() {
         {screen === 'camera' && (
           <CameraScreen
             t={t}
+            lang={lang}
             profile={profile}
             product={product}
             onFound={onFound}
             onReset={() => setProduct(null)}
             onBack={() => go('home')}
-            onTryOn={() => go('tryon')}
+            onTryOn={() => {
+              // Start fresh with just the scanned product; others can be added as extra layers.
+              setLayers([makeLayer(product)])
+              setFocus(product.category)
+              go('tryon')
+            }}
           />
         )}
-        {screen === 'tryon' && product && (
-          <TryOnScreen t={t} profile={profile} product={product} onBack={() => go('camera')} />
+        {screen === 'tryon' && (
+          <TryOnScreen
+            t={t}
+            profile={profile}
+            layers={layers}
+            setLayers={setLayers}
+            recent={recent}
+            focus={focus}
+            onBack={() => go(product ? 'camera' : 'home')}
+          />
         )}
         {screen === 'profile' && (
           <ProfileScreen

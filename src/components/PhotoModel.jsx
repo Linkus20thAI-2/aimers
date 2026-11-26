@@ -1,0 +1,158 @@
+import { useId, useMemo, useRef } from 'react'
+import { DEFAULT_FACE, PHOTO_MODELS, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
+import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
+
+/**
+ * AI model photo (optionally customized with `face`) with makeup drawn as
+ * stacked SVG layers on top, using shapes traced on the photo.
+ * Layer order (bottom → top): eyeshadow, blush, lip.
+ */
+export default function PhotoModel({ gender = 'female', face, makeup = {}, highlight, onPaint, className = '' }) {
+  const m = PHOTO_MODELS[gender] || PHOTO_MODELS.female
+  const href = useFaceImage(gender, face, makeup.base)
+  const svgRef = useRef(null)
+  const drawing = useRef(false)
+
+  // Concealer painting: pointer position → photo pixel coordinates.
+  const toPhoto = (e) => {
+    const svg = svgRef.current
+    const pt = svg.createSVGPoint()
+    pt.x = e.clientX
+    pt.y = e.clientY
+    const q = pt.matrixTransform(svg.getScreenCTM().inverse())
+    return [Math.round(q.x), Math.round(q.y)]
+  }
+  const paintHandlers = onPaint
+    ? {
+        onPointerDown: (e) => {
+          drawing.current = true
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+          onPaint('start', toPhoto(e))
+        },
+        onPointerMove: (e) => drawing.current && onPaint('move', toPhoto(e)),
+        onPointerUp: () => {
+          drawing.current = false
+          onPaint('end')
+        },
+        onPointerCancel: () => {
+          drawing.current = false
+          onPaint('end')
+        },
+      }
+    : {}
+  const uid = useId().replace(/:/g, '')
+  const { eye, blush, lip, concealer } = makeup
+  const L = m.landmarks
+
+  const shapes = useMemo(
+    () => ({
+      lip: smoothPath(m.lipOutline),
+      eyes: m.eyeShapes.map((e) => ({ open: smoothPath(eyeOpening(e)), shadow: smoothPath(eyeshadowArea(e)) })),
+    }),
+    [m],
+  )
+
+  // Make overlays follow the warped features.
+  const warps = featureWarps(m, face || DEFAULT_FACE)
+  const eyeW = warps.slice(0, 2)
+  const lipW = warps[warps.length - 1]
+  // Outline of the detected feature currently being edited.
+  const hl = { eyes: warps.slice(0, 2), brows: warps.slice(2, 4), nose: [warps[4]], lips: [lipW] }[highlight] || []
+
+  return (
+    <svg
+      ref={svgRef}
+      className={'photo-model ' + className + (onPaint ? ' painting' : '')}
+      viewBox={m.view}
+      preserveAspectRatio="xMidYMid slice"
+      role="img"
+      aria-label="AI model"
+      {...paintHandlers}
+    >
+      <defs>
+        <filter id={`e${uid}`} x="-30%" y="-60%" width="160%" height="220%">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+        <filter id={`c${uid}`} x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="30" />
+        </filter>
+        <filter id={`l${uid}`} x="-10%" y="-20%" width="120%" height="140%">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+        <filter id={`k${uid}`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+        <filter id={`m${uid}`}>
+          <feGaussianBlur stdDeviation="1.5" />
+        </filter>
+        {/* keeps eyeshadow off the eyeball */}
+        {shapes.eyes.map((s, i) => (
+          <mask key={i} id={`em${uid}${i}`} maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
+            <rect x="0" y="0" width="1254" height="1254" fill="#fff" />
+            <path d={s.open} fill="#000" filter={`url(#m${uid})`} />
+          </mask>
+        ))}
+      </defs>
+
+      <image href={href} x="0" y="0" width="1254" height="1254" />
+
+      {concealer && concealer.strokes.length > 0 && (
+        <g className="mk-layer" opacity={concealer.intensity * 0.8} filter={`url(#k${uid})`}>
+          {concealer.strokes.map((st, i) => (
+            <path
+              key={i}
+              d={st.pts.length === 1 ? `M${st.pts[0][0]} ${st.pts[0][1]}h0.1` : 'M' + st.pts.map((q) => q.join(' ')).join(' L')}
+              fill="none"
+              stroke={concealer.color}
+              strokeWidth={st.size}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))}
+        </g>
+      )}
+
+      {eye &&
+        shapes.eyes.map((s, i) => (
+          <g key={'eye' + i} className="mk-layer" transform={overlayTransform(eyeW[i])}>
+            <g mask={`url(#em${uid}${i})`}>
+              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.75} filter={`url(#e${uid})`}>
+                <path d={s.shadow} fill={eye.color} />
+              </g>
+            </g>
+          </g>
+        ))}
+
+      {blush && (
+        <g className="mk-layer" style={{ mixBlendMode: 'multiply' }} opacity={blush.intensity * 0.5} filter={`url(#c${uid})`}>
+          {L.cheeks.map((c, i) => (
+            <ellipse key={i} cx={c.cx} cy={c.cy} rx={c.rx * 0.9} ry={c.ry * 0.75} fill={blush.color} />
+          ))}
+        </g>
+      )}
+
+      {lip && (
+        <g className="mk-layer" transform={overlayTransform(lipW)}>
+          {/* blend mode sits on the filtered group so it multiplies with the photo */}
+          <g style={{ mixBlendMode: 'multiply' }} opacity={lip.intensity * 0.8} filter={`url(#l${uid})`}>
+            <path d={shapes.lip} fill={lip.color} />
+          </g>
+          <g opacity={lip.intensity * 0.18} filter={`url(#l${uid})`}>
+            <path d={shapes.lip} fill={lip.color} />
+          </g>
+        </g>
+      )}
+
+      {hl.map((w, i) => (
+        <ellipse
+          key={'hl' + i}
+          className="feature-outline"
+          cx={w.c.cx + w.ox}
+          cy={w.c.cy + w.oy}
+          rx={w.rx * w.sx * 1.15}
+          ry={w.ry * w.sy * 1.3}
+        />
+      ))}
+    </svg>
+  )
+}

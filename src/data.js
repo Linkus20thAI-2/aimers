@@ -29,37 +29,65 @@ export function darken(hex, amt) {
 // ---- Profile options -----------------------------------------------------
 export const TONE_NUMBERS = ['13', '17', '19', '21', '23', '25', '27', '29']
 export const PERSONAL_COLORS = ['spring', 'summer', 'autumn', 'winter']
+export const GENDERS = ['female', 'male']
 export const SKIN_TYPES = ['dry', 'oily', 'combo', 'normal', 'sensitive']
-export const INGREDIENTS = ['paraben', 'alcohol', 'fragrance', 'silicone', 'sulfate', 'mineralOil', 'talc']
 
-export const FACE_OPTIONS = {
-  eyes: ['round', 'almond', 'monolid', 'droopy'],
-  eyebrows: ['straight', 'arched', 'soft'],
-  nose: ['small', 'narrow', 'wide'],
-  lips: ['thin', 'full', 'heart'],
-  hair: ['short', 'long', 'bun'],
+// Face sliders are -50..50 (0 = the original photo).
+export const FACE_CONTROLS = {
+  eyes: ['size', 'width', 'height', 'y', 'gap'],
+  brows: ['y', 'length', 'thick'],
+  nose: ['width', 'length'],
+  lips: ['width', 'thick', 'y'],
+}
+export const DEFAULT_FACE = {
+  skinCustom: false,
+  skinBase: 'medium',
+  skinShade: 35,
+  eyes: { size: 0, width: 0, height: 0, y: 0, gap: 0 },
+  brows: { y: 0, length: 0, thick: 0 },
+  nose: { width: 0, length: 0 },
+  lips: { width: 0, thick: 0, y: 0 },
+}
+/** Upgrades an older saved face (shape presets) to the slider format. */
+export function normalizeFace(f = {}) {
+  const out = { ...DEFAULT_FACE, skinBase: f.skinBase || 'medium', skinShade: f.skinShade ?? 35, skinCustom: !!f.skinCustom }
+  for (const k of Object.keys(FACE_CONTROLS)) {
+    out[k] = { ...DEFAULT_FACE[k], ...(f[k] && typeof f[k] === 'object' ? f[k] : {}) }
+  }
+  return out
 }
 
 export const DEFAULT_PROFILE = {
   nickname: '',
+  gender: '',
   toneNumber: '',
   personalColor: '',
   skinType: '',
   avoid: [],
-  face: {
-    skinBase: 'medium',
-    skinShade: 35,
-    eyes: 'almond',
-    eyebrows: 'straight',
-    nose: 'small',
-    lips: 'full',
-    hair: 'long',
-  },
+  face: DEFAULT_FACE,
 }
 
+// ---- Product types -----------------------------------------------------------
+// How each type is tried on:
+//   apply  – drawn on the face as a makeup layer
+//   base   – foundation / cushion: recolours the skin with the product shade
+//   paint  – concealer: drag on the face to dab it on and check the match
+//   swatch – eyeliner / mascara: only the colours are shown
+export const CATEGORIES = {
+  lip: 'apply',
+  blush: 'apply',
+  eye: 'apply',
+  foundation: 'base',
+  cushion: 'base',
+  concealer: 'paint',
+  eyeliner: 'swatch',
+  mascara: 'swatch',
+}
+export const tryOnMode = (category) => CATEGORIES[category] || 'swatch'
+
 // ---- Demo product catalog --------------------------------------------------
-// Placeholder items for the prototype. A real build replaces identifyProduct()
-// with a call to a vision/LLM backend + product search.
+// Placeholder items for the prototype (not real products). A real build
+// replaces identifyProduct() with a call to a vision/LLM backend + product search.
 export const CATALOG = [
   {
     id: 'demo-lip-01',
@@ -74,7 +102,7 @@ export const CATALOG = [
       { name: '#03 Cherry Red', color: '#c8203a' },
       { name: '#04 Nude Beige', color: '#c98a78' },
     ],
-    ingredients: ['fragrance'],
+    ingredients: ['정제수', '글리세린', '부틸렌글라이콜', '향료', '리모넨', '적색202호', '페녹시에탄올'],
   },
   {
     id: 'demo-blush-01',
@@ -88,7 +116,7 @@ export const CATALOG = [
       { name: 'Baby Pink', color: '#f3a6b8' },
       { name: 'Lavender', color: '#c6a6e0' },
     ],
-    ingredients: ['talc'],
+    ingredients: ['탈크', '마이카', '다이메티콘', '징크스테아레이트', '산화철', '메틸파라벤'],
   },
   {
     id: 'demo-eye-01',
@@ -102,30 +130,119 @@ export const CATALOG = [
       { name: 'Mocha', color: '#8c6a55' },
       { name: 'Sky', color: '#7cc4ea' },
     ],
-    ingredients: ['silicone'],
+    ingredients: ['마이카', '탈크', '사이클로펜타실록세인', '티타늄디옥사이드', '산화철', '페녹시에탄올'],
+  },
+  {
+    id: 'demo-foundation-01',
+    barcode: '8800000000042',
+    name: 'Silk Fit Foundation',
+    brand: 'Sample Brand',
+    category: 'foundation',
+    inOliveYoung: true,
+    shades: [
+      { name: '13호 포슬린', color: '#f3dccb' },
+      { name: '17호 라이트', color: '#ecd0b8' },
+      { name: '21호 내추럴', color: '#e3c0a2' },
+      { name: '23호 베이지', color: '#d6ad8b' },
+      { name: '25호 샌드', color: '#c79a76' },
+    ],
+    ingredients: ['정제수', '사이클로펜타실록세인', '다이메티콘', '티타늄디옥사이드', '에틸헥실메톡시신나메이트', '피이지-10다이메티콘', '페녹시에탄올', '향료'],
+  },
+  {
+    id: 'demo-cushion-01',
+    barcode: '8800000000059',
+    name: 'Water Glow Cushion',
+    brand: 'Sample Brand',
+    category: 'cushion',
+    inOliveYoung: true,
+    shades: [
+      { name: '13호 아이보리', color: '#f2dac7' },
+      { name: '21호 바닐라', color: '#e5c3a6' },
+      { name: '23호 허니', color: '#d8b090' },
+    ],
+    ingredients: ['정제수', '사이클로펜타실록세인', '부틸렌글라이콜', '티타늄디옥사이드', '징크옥사이드', '변성알코올', '페녹시에탄올'],
+  },
+  {
+    id: 'demo-concealer-01',
+    barcode: '8800000000066',
+    name: 'Cover Perfect Concealer',
+    brand: 'Indie Sample',
+    category: 'concealer',
+    inOliveYoung: true,
+    shades: [
+      { name: '1호 라이트', color: '#f1d6c0' },
+      { name: '1.5호 내추럴', color: '#e7c6a8' },
+      { name: '2호 샌드', color: '#d9b08d' },
+      { name: '피치 코렉터', color: '#f0b394' },
+    ],
+    ingredients: ['정제수', '다이메티콘', '티타늄디옥사이드', '탈크', '산화철', '에탄올', '페녹시에탄올'],
+  },
+  {
+    id: 'demo-eyeliner-01',
+    barcode: '8800000000073',
+    name: 'Slim Ink Pen Liner',
+    brand: 'Sample Brand',
+    category: 'eyeliner',
+    inOliveYoung: true,
+    shades: [
+      { name: '블랙', color: '#16130f' },
+      { name: '다크 브라운', color: '#4a3022' },
+      { name: '버건디', color: '#6e2232' },
+    ],
+    ingredients: ['정제수', '스타이렌/아크릴레이트코폴리머', '부틸렌글라이콜', '카본블랙', '페녹시에탄올'],
+  },
+  {
+    id: 'demo-mascara-01',
+    barcode: '8800000000080',
+    name: 'Long Lash Mascara',
+    brand: 'Indie Sample',
+    category: 'mascara',
+    inOliveYoung: false,
+    shades: [
+      { name: '블랙', color: '#121212' },
+      { name: '브라운', color: '#5a3a26' },
+    ],
+    ingredients: ['정제수', '비즈왁스', '카나우바왁스', '산화철', '트라이에탄올아민', '프로필파라벤'],
   },
 ]
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** Mock "AI" lookup: matches a barcode / QR payload / free-text name. */
+const KEYWORDS = [
+  [/(파데|파운데이션|foundation)/, 'foundation'],
+  [/(쿠션|cushion)/, 'cushion'],
+  [/(컨실러|concealer)/, 'concealer'],
+  [/(라이너|liner)/, 'eyeliner'],
+  [/(마스카라|mascara)/, 'mascara'],
+  [/(립|lip|틴트|tint)/, 'lip'],
+  [/(블러|blush|치크|cheek)/, 'blush'],
+  [/(섀도|shadow|eye|아이)/, 'eye'],
+]
+
+/**
+ * Mock "AI" lookup.
+ *   query: barcode / QR payload / product name (string), or { image: dataURL }.
+ * A photo returns a random sample product here; the real backend will run the
+ * image through a vision model.
+ */
 export async function identifyProduct(query) {
   await sleep(1100)
+  if (query && typeof query === 'object' && query.image) {
+    return CATALOG[Math.floor(Math.random() * CATALOG.length)]
+  }
   const q = String(query || '').trim().toLowerCase()
   if (!q) return null
+  const byKeyword = KEYWORDS.find(([re]) => re.test(q))
   const hit =
     CATALOG.find((p) => p.barcode === q || p.id === q) ||
     CATALOG.find((p) => p.name.toLowerCase().includes(q)) ||
-    CATALOG.find((p) => q.includes(p.category)) ||
-    (/(립|lip|틴트|tint)/.test(q) && CATALOG[0]) ||
-    (/(블러|blush|치크|cheek)/.test(q) && CATALOG[1]) ||
-    (/(섀도|shadow|eye|아이)/.test(q) && CATALOG[2]) ||
+    (byKeyword && CATALOG.find((p) => p.category === byKeyword[1])) ||
     null
   if (hit) return hit
   // Unknown item: still return something linkable to a web search.
   return {
     id: 'web-' + q,
-    name: query,
+    name: String(query),
     brand: '',
     category: 'lip',
     inOliveYoung: false,
@@ -139,4 +256,149 @@ export function oliveYoungUrl(p) {
 }
 export function webUrl(p) {
   return 'https://www.google.com/search?q=' + encodeURIComponent(`${p.brand} ${p.name} 상세페이지`.trim())
+}
+
+// ---- AI photo models -------------------------------------------------------
+// Feature positions measured on each source photo (1254 x 1254 px).
+export const PHOTO_MODELS = {
+  female: {
+    src: '/models/model-a.webp',
+    view: '200 160 854 1000',
+    landmarks: {
+      brows: [{ cx: 492, cy: 412, rx: 100, ry: 22 }, { cx: 765, cy: 412, rx: 100, ry: 22 }],
+      eyes: [{ cx: 495, cy: 500, rx: 60, ry: 26 }, { cx: 760, cy: 500, rx: 60, ry: 26 }],
+      nose: { cx: 628, cy: 650, rx: 72, ry: 55 },
+      lips: { cx: 628, cy: 795, rx: 92, ry: 46 },
+      cheeks: [{ cx: 448, cy: 670, rx: 78, ry: 52 }, { cx: 808, cy: 670, rx: 78, ry: 52 }],
+    },
+    skin: {
+      face: { cx: 628, cy: 595, rx: 300, ry: 355 },
+      ears: [{ cx: 300, cy: 565, rx: 45, ry: 105 }, { cx: 955, cy: 565, rx: 45, ry: 105 }],
+      neck: { cx: 628, cy: 1080, rx: 300, ry: 190 },
+    },
+    // Traced on the photo: lip outline and eye openings (upper lash line L→R, lower lid R→L).
+    lipOutline: [
+      [537, 783], [550, 775], [570, 767], [590, 760], [612, 755], [630, 758], [647, 755], [665, 760], [682, 766], [700, 774], [716, 785],
+      [712, 798], [700, 812], [680, 826], [655, 835], [630, 838], [605, 836], [580, 827], [560, 815], [546, 799],
+    ],
+    eyeShapes: [
+      {
+        upper: [[428, 491], [450, 476], [475, 471], [500, 471], [525, 476], [545, 490], [555, 515]],
+        lower: [[535, 521], [500, 524], [465, 519], [440, 507]],
+        outer: 0,
+      },
+      {
+        upper: [[702, 517], [715, 492], [735, 477], [760, 471], [785, 472], [810, 481], [827, 491]],
+        lower: [[815, 505], [790, 519], [760, 524], [730, 521]],
+        outer: 6,
+      },
+    ],
+  },
+  male: {
+    src: '/models/model-b.webp',
+    view: '200 150 854 1000',
+    landmarks: {
+      brows: [{ cx: 500, cy: 402, rx: 96, ry: 20 }, { cx: 768, cy: 402, rx: 96, ry: 20 }],
+      eyes: [{ cx: 505, cy: 490, rx: 60, ry: 24 }, { cx: 765, cy: 490, rx: 60, ry: 24 }],
+      nose: { cx: 635, cy: 635, rx: 72, ry: 52 },
+      lips: { cx: 635, cy: 778, rx: 90, ry: 44 },
+      cheeks: [{ cx: 455, cy: 655, rx: 76, ry: 50 }, { cx: 815, cy: 655, rx: 76, ry: 50 }],
+    },
+    skin: {
+      face: { cx: 635, cy: 580, rx: 300, ry: 345 },
+      ears: [{ cx: 310, cy: 560, rx: 45, ry: 100 }, { cx: 960, cy: 555, rx: 45, ry: 100 }],
+      neck: { cx: 635, cy: 1040, rx: 300, ry: 200 },
+    },
+    lipOutline: [
+      [542, 769], [552, 762], [562, 755], [585, 744], [617, 736], [635, 739], [652, 736], [685, 744], [710, 756], [722, 763], [730, 770],
+      [720, 779], [700, 795], [675, 810], [650, 816], [635, 817], [615, 815], [592, 809], [570, 795], [555, 780],
+    ],
+    eyeShapes: [
+      {
+        upper: [[435, 486], [450, 476], [475, 469], [500, 467], [525, 471], [547, 485], [561, 509]],
+        lower: [[545, 512], [515, 514], [485, 510], [457, 499], [440, 490]],
+        outer: 0,
+      },
+      {
+        upper: [[710, 506], [725, 485], [745, 471], [770, 466], [795, 469], [820, 477], [837, 487]],
+        lower: [[825, 497], [800, 509], [770, 514], [740, 511]],
+        outer: 6,
+      },
+    ],
+  },
+}
+
+// ---- Makeup layers ---------------------------------------------------------
+// A layer = one product applied on the face. One layer per category.
+export function makeLayer(product, shadeIdx = 0) {
+  return {
+    id: product.category,
+    category: product.category,
+    product,
+    shadeIdx,
+    intensity: product.category === 'concealer' ? 80 : 70,
+    visible: true,
+    strokes: [], // concealer only: [{ size, pts: [[x, y], ...] }] in photo pixels
+  }
+}
+export function upsertLayer(layers, layer) {
+  const rest = layers.filter((l) => l.category !== layer.category)
+  return [...rest, layer]
+}
+/**
+ * Visible layers → what to draw:
+ *   { lip, blush, eye: {color, intensity}, base: {color, intensity}, concealer: {color, intensity, strokes} }
+ * Foundation and cushion both go to `base` (the one added last wins).
+ */
+export function layersToMakeup(layers) {
+  const m = {}
+  for (const l of layers) {
+    if (!l.visible) continue
+    const mode = tryOnMode(l.category)
+    if (mode === 'swatch') continue
+    const v = { color: l.product.shades[l.shadeIdx].color, intensity: l.intensity / 100 }
+    if (mode === 'base') m.base = v
+    else if (mode === 'paint') m.concealer = { ...v, strokes: l.strokes || [] }
+    else m[l.category] = v
+  }
+  return m
+}
+
+// ---- Smooth SVG paths from traced points -----------------------------------
+/** Closed Catmull-Rom spline through the points, as an SVG path. */
+export function smoothPath(pts, closed = true) {
+  const n = pts.length
+  const P = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]
+  let d = `M${P(0)[0]} ${P(0)[1]}`
+  const last = closed ? n : n - 1
+  for (let i = 0; i < last; i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2)
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0]} ${p2[1]}`
+  }
+  return closed ? d + 'Z' : d
+}
+
+/** Eye opening (white + iris) polygon. */
+export function eyeOpening(eye) {
+  return [...eye.upper, ...eye.lower]
+}
+
+/**
+ * Eyeshadow area: from the upper lash line up toward the crease, widest in the
+ * middle and swept out a little past the outer corner.
+ */
+export function eyeshadowArea(eye, lift = 30) {
+  const up = eye.upper
+  const n = up.length
+  const outerIsLeft = eye.outer === 0
+  const lifted = up.map(([x, y], i) => {
+    const t = i / (n - 1)
+    const fromOuter = outerIsLeft ? 1 - t : t
+    const h = lift * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, t * 1.1)) ** 0.8) * (0.7 + 0.3 * fromOuter)
+    const sweep = fromOuter > 0.85 ? (outerIsLeft ? -1 : 1) * 10 * (fromOuter - 0.85) / 0.15 : 0
+    return [Math.round(x + sweep), Math.round(y - h)]
+  })
+  return [...up, ...lifted.reverse()]
 }
