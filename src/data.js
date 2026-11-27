@@ -219,17 +219,59 @@ const KEYWORDS = [
   [/(섀도|shadow|eye|아이)/, 'eye'],
 ]
 
+/** Shrink a photo before upload (longest side ≤ 768px) to keep requests small and cheap. */
+function shrinkImage(dataUrl, max = 768) {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height))
+      const cv = document.createElement('canvas')
+      cv.width = Math.round(img.width * k)
+      cv.height = Math.round(img.height * k)
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height)
+      resolve(cv.toDataURL('image/jpeg', 0.8))
+    }
+    img.onerror = () => resolve(null)
+    img.src = dataUrl
+  })
+}
+
 /**
- * Mock "AI" lookup.
+ * Photo lookup through the server (/api/identify). The API key lives only on the server.
+ * Returns a product, null when nothing was recognized, or throws on network/server errors.
+ */
+async function identifyImage(dataUrl) {
+  const image = await shrinkImage(dataUrl)
+  if (!image) return null
+  const headers = { 'Content-Type': 'application/json' }
+  const code = localStorage.getItem('demoCode')
+  if (code) headers['x-demo-code'] = code
+  const res = await fetch('/api/identify', { method: 'POST', headers, body: JSON.stringify({ image }) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || 'request_failed')
+  if (!data.found) return null
+  const name = data.name.toLowerCase()
+  const known = CATALOG.find((p) => name.includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(name))
+  if (known) return known
+  return {
+    id: 'ai-' + name.replace(/\s+/g, '-'),
+    name: data.name,
+    brand: data.brand,
+    category: data.category,
+    inOliveYoung: false,
+    shades: data.shades,
+    ingredients: [],
+  }
+}
+
+/**
+ * Product lookup.
  *   query: barcode / QR payload / product name (string), or { image: dataURL }.
- * A photo returns a random sample product here; the real backend will run the
- * image through a vision model.
+ * A photo goes to the vision model on the server; text search uses the demo catalog.
  */
 export async function identifyProduct(query) {
+  if (query && typeof query === 'object' && query.image) return identifyImage(query.image)
   await sleep(1100)
-  if (query && typeof query === 'object' && query.image) {
-    return CATALOG[Math.floor(Math.random() * CATALOG.length)]
-  }
   const q = String(query || '').trim().toLowerCase()
   if (!q) return null
   const byKeyword = KEYWORDS.find(([re]) => re.test(q))
