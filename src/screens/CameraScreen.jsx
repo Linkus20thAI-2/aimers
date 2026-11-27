@@ -61,16 +61,23 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
   const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
   const [photo, setPhoto] = useState(null) // the snapped / uploaded image
+  const [msg, setMsg] = useState('')
 
   const lookup = useCallback(
     async (q) => {
       if (!q || finding) return
       setFinding(true)
-      const p = await identifyProduct(q)
+      setMsg('')
+      try {
+        const p = await identifyProduct(q)
+        if (p) onFound(p)
+        else setMsg(t('aiNotFound'))
+      } catch {
+        setMsg(t('aiError'))
+      }
       setFinding(false)
-      if (p) onFound(p)
     },
-    [finding, onFound],
+    [finding, onFound, t],
   )
 
   const lookupImage = (image) => {
@@ -102,6 +109,7 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
           photo={photo}
           onDetect={lookup}
           onImage={lookupImage}
+          msg={msg}
           query={query}
           setQuery={setQuery}
         />
@@ -110,7 +118,7 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
   )
 }
 
-function Scanner({ t, finding, photo, onDetect, onImage, query, setQuery }) {
+function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery }) {
   const { videoRef, error, ready } = useCamera('environment')
   const hasDetector = typeof window !== 'undefined' && 'BarcodeDetector' in window
   const detectingRef = useRef(false)
@@ -201,6 +209,7 @@ function Scanner({ t, finding, photo, onDetect, onImage, query, setQuery }) {
       </div>
 
       <div className="scanner-panel">
+        {msg && <p className="note warn">{msg}</p>}
         {!hasDetector && <p className="note">{t('barcodeUnsupported')}</p>}
         <form
           className="search-row"
