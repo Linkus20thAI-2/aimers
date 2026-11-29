@@ -41,6 +41,10 @@ const ko = {
   aiFinding: 'AI가 제품을 찾는 중…',
   aiNotFound: '사진에서 제품을 찾지 못했어요. 제품이 잘 보이게 다시 찍거나 이름으로 검색해 주세요.',
   aiError: 'AI 연결에 문제가 있어요. 잠시 후 다시 시도하거나 이름으로 검색해 주세요.',
+  aiErrCode: '테스트 코드가 없거나 맞지 않아요. 받은 링크로 다시 들어와 주세요.',
+  aiErrBusy: '요청이 너무 많아요. 1분 뒤에 다시 시도해 주세요.',
+  aiErrOff: '지금은 AI 사진 인식을 쉬고 있어요. 이름으로 검색해 주세요.',
+  aiErrSetup: 'AI 사진 인식이 아직 준비되지 않았어요. 이름으로 검색해 주세요.',
   found: '제품을 찾았어요',
   oliveyoung: '올리브영 상세페이지 보기',
   notInOliveyoung: '올리브영에 없는 제품이에요. 인터넷 상세페이지로 연결해 드릴게요.',
@@ -167,6 +171,10 @@ const en = {
   aiFinding: 'AI is finding the product…',
   aiNotFound: 'No product found in the photo. Try again with the label visible, or search by name.',
   aiError: 'AI is unavailable right now. Try again later or search by name.',
+  aiErrCode: 'The test code is missing or wrong. Please open the link you were given again.',
+  aiErrBusy: 'Too many requests. Please try again in a minute.',
+  aiErrOff: 'AI photo recognition is paused right now. Please search by name.',
+  aiErrSetup: 'AI photo recognition is not set up yet. Please search by name.',
   found: 'Product found',
   oliveyoung: 'View on Olive Young',
   notInOliveyoung: 'Not sold on Olive Young — we’ll link a product page from the web.',
@@ -298,6 +306,10 @@ const ja = {
   light: 'ライト',
   medium: 'ミディアム',
   deep: 'ディープ',
+  aiErrCode: 'テストコードがないか、正しくありません。受け取ったリンクからもう一度開いてください。',
+  aiErrBusy: 'リクエストが多すぎます。1分後にもう一度お試しください。',
+  aiErrOff: '現在、AI写真認識は停止中です。商品名で検索してください。',
+  aiErrSetup: 'AI写真認識はまだ準備できていません。商品名で検索してください。',
 }
 
 const zh = {
@@ -342,6 +354,10 @@ const zh = {
   light: '白皙',
   medium: '自然',
   deep: '深色',
+  aiErrCode: '测试码缺失或不正确。请通过收到的链接重新打开。',
+  aiErrBusy: '请求过多，请1分钟后再试。',
+  aiErrOff: 'AI照片识别目前已暂停，请按产品名称搜索。',
+  aiErrSetup: 'AI照片识别尚未准备好，请按产品名称搜索。',
 }
 
 export const DICT = { ko, en, ja, zh }
