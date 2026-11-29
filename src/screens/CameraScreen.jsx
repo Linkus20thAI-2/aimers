@@ -58,6 +58,14 @@ function readFile(file) {
   })
 }
 
+// 서버가 돌려주는 에러 코드 → 화면 문구 키. 목록에 없는 에러는 일반 문구(aiError)로.
+const AI_ERROR_KEYS = {
+  unauthorized: 'aiErrCode',
+  too_many_requests: 'aiErrBusy',
+  ai_disabled: 'aiErrOff',
+  not_configured: 'aiErrSetup',
+}
+
 export default function CameraScreen({ t, lang, profile, product, onFound, onReset, onBack, onTryOn }) {
   const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
@@ -73,8 +81,8 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
         const p = await identifyProduct(q)
         if (p) onFound(p)
         else setMsg(t('aiNotFound'))
-      } catch {
-        setMsg(t('aiError'))
+      } catch (e) {
+        setMsg(t(AI_ERROR_KEYS[e?.message] || 'aiError'))
       }
       setFinding(false)
     },

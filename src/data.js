@@ -244,7 +244,12 @@ async function identifyImage(dataUrl) {
   const image = await shrinkImage(dataUrl)
   if (!image) return null
   const headers = { 'Content-Type': 'application/json' }
-  const code = localStorage.getItem('demoCode')
+  let code = null
+  try {
+    code = localStorage.getItem('demoCode')
+  } catch {
+    // storage blocked
+  }
   if (code) headers['x-demo-code'] = code
   const res = await fetch('/api/identify', { method: 'POST', headers, body: JSON.stringify({ image }) })
   const data = await res.json().catch(() => ({}))
