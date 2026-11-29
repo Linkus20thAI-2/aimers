@@ -1,3 +1,4 @@
+import Icon from '../components/Icon.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import { CATALOG, identifyProduct, oliveYoungUrl, tryOnMode, webUrl } from '../data.js'
@@ -174,7 +175,7 @@ function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery })
       <div className="viewfinder">
         <video ref={videoRef} playsInline muted />
         {finding && photo && <img className="vf-photo" src={photo} alt="" />}
-        {!ready && !error && <div className="vf-placeholder">📷</div>}
+        {!ready && !error && <div className="vf-placeholder"><Icon name="camera" size={40} /></div>}
         {error && !photo && <div className="vf-placeholder vf-error">{t('cameraDenied')}</div>}
         <div className="vf-frame">
           <i className="c tl" />
@@ -195,14 +196,14 @@ function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery })
 
       <div className="shutter-row">
         <button className="side-btn" onClick={() => fileRef.current?.click()} disabled={finding}>
-          <span className="side-icon">🖼</span>
+          <span className="side-icon"><Icon name="image" /></span>
           <span>{t('upload')}</span>
         </button>
         <button className="shutter" onClick={shoot} disabled={!ready || finding} aria-label={t('shoot')}>
           <span />
         </button>
         <button className="side-btn" onClick={demo} disabled={finding}>
-          <span className="side-icon">✨</span>
+          <span className="side-icon"><Icon name="scan" /></span>
           <span>{t('demoShort')}</span>
         </button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
@@ -304,7 +305,7 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
         <>
           <p className="note">{t('notInOliveyoung')}</p>
           <a className="btn link-btn" href={webUrl(product)} target="_blank" rel="noreferrer">
-            🌐 {t('webDetail')} ↗
+            {t('webDetail')} ↗
           </a>
         </>
       )}
@@ -313,7 +314,7 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
         <p className="note">{t('swatchOnly')}</p>
       ) : (
         <button className="btn primary full big" onClick={onTryOn}>
-          💄 {mode === 'paint' ? t('tryOnPaint') : t('tryOn')}
+          {mode === 'paint' ? t('tryOnPaint') : t('tryOn')}
         </button>
       )}
       <button className="btn ghost-btn full" onClick={onScanAgain}>

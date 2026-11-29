@@ -135,7 +135,7 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
 
         {/* ---------- Avoid ingredients ---------- */}
         <section className="card">
-          <h3 className="section-title">🚫 {t('avoid')}</h3>
+          <h3 className="section-title">{t('avoid')}</h3>
           <p className="muted small hint">{t('avoidHint')}</p>
           <div className="chip-grid">
             {AVOID_KEYS.map((k) => (
@@ -173,7 +173,7 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
         {/* ---------- Model customization ---------- */}
         <section className="card">
           <div className="row between section-head">
-            <h3 className="section-title no-mb">🧑‍🎨 {t('modelCustom')}</h3>
+            <h3 className="section-title no-mb">{t('modelCustom')}</h3>
             <button className={'reset-all' + (confirmReset ? ' confirm' : '')} onClick={resetAll}>
               ↺ {confirmReset ? t('resetAllConfirm') : t('resetAll')}
             </button>
@@ -255,7 +255,7 @@ export default function ProfileScreen({ t, lang, profile, onSave, onBack, onLang
 
         <section className="card settings">
           <button className="setting-row" onClick={onLanguage}>
-            <span>🌐 {t('language')}</span>
+            <span>{t('language')}</span>
             <span className="muted">{LANGUAGES.find((l) => l.code === lang)?.label} ›</span>
           </button>
           <button className="setting-row danger" onClick={onLogout}>

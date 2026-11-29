@@ -125,9 +125,14 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
 
       {blush && (
         <g className="mk-layer" style={{ mixBlendMode: 'multiply' }} opacity={blush.intensity * 0.5} filter={`url(#c${uid})`}>
-          {L.cheeks.map((c, i) => (
-            <ellipse key={i} cx={c.cx} cy={c.cy} rx={c.rx * 0.9} ry={c.ry * 0.75} fill={blush.color} />
-          ))}
+          {L.cheeks.map((c, i) => {
+            const p = blush.pos || { x: 0, y: 0, size: 100 }
+            const side = c.cx < L.cheeks[1 - i]?.cx ? -1 : 1 // 바깥쪽 = 얼굴 중심에서 멀어지는 방향
+            const k = p.size / 100
+            return (
+              <ellipse key={i} cx={c.cx + side * p.x} cy={c.cy + p.y} rx={c.rx * 0.9 * k} ry={c.ry * 0.75 * k} fill={blush.color} />
+            )
+          })}
         </g>
       )}
 

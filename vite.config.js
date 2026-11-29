@@ -1,6 +1,10 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
 import { identify } from './server/identifyCore.js'
+
+// .env는 이 파일이 있는 폴더(프로젝트 루트)에서 읽어요. 다른 폴더에서 실행해도 키를 찾도록.
+const ROOT = fileURLToPath(new URL('.', import.meta.url))
 
 // Serves /api/identify during `npm run dev`. Env stays in this Node process (no VITE_ prefix).
 function localApi(env) {
@@ -36,7 +40,7 @@ function localApi(env) {
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
+  const env = loadEnv(mode, ROOT, '')
   return {
     plugins: [react(), localApi(env)],
     server: { port: 5173, host: true },
