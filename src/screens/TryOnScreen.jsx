@@ -1,3 +1,4 @@
+import Icon from '../components/Icon.jsx'
 import { useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
@@ -75,7 +76,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
           <LiveFace t={t} makeup={makeup} />
         )}
 
-        {painting && <p className="paint-hint">🖌 {t('paintHint')}</p>}
+        {painting && <p className="paint-hint">{t('paintHint')}</p>}
         {layers.length > 0 && (
           <button className="peek-btn" {...peekHandlers}>
             ◐ {t('holdOriginal')}
@@ -119,7 +120,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
                   <span className="layer-name">{l.product.name}</span>
                 </button>
                 <button className="layer-icon" onClick={() => update(l.id, { visible: !l.visible })} aria-label="toggle">
-                  {l.visible ? '👁' : '—'}
+                  <Icon name={l.visible ? 'eye' : 'eyeOff'} size={18} />
                 </button>
                 <button className="layer-icon" onClick={() => remove(l.id)} aria-label="remove">
                   ✕
@@ -157,6 +158,9 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
               className="range"
               style={{ '--fill': `${active.intensity}%` }}
             />
+            {active.category === 'blush' && (
+              <BlushPosition t={t} pos={active.pos || { x: 0, y: 0, size: 100 }} onChange={(pos) => update(active.id, { pos })} />
+            )}
             {tryOnMode(active.category) === 'paint' && (
               <div className="paint-tools">
                 {mode === 'face' && <p className="note">{t('paintModelOnly')}</p>}
@@ -211,13 +215,61 @@ function LiveFace({ t, makeup }) {
         )}
         {blush && (
           <>
-            <span className="ov cheek l" style={{ background: blush.color, opacity: blush.intensity * 0.5 }} />
-            <span className="ov cheek r" style={{ background: blush.color, opacity: blush.intensity * 0.5 }} />
+            <span className="ov cheek l" style={cheekStyle(blush, -1)} />
+            <span className="ov cheek r" style={cheekStyle(blush, 1)} />
           </>
         )}
         {lip && <span className="ov lip" style={{ background: lip.color, opacity: lip.intensity * 0.6 }} />}
       </div>
       <p className="vf-hint">{t('faceNote')}</p>
+    </div>
+  )
+}
+
+// 라이브 화면용: 사진 px 이동량을 가이드 크기에 맞게 대략 환산
+function cheekStyle(blush, side) {
+  const p = blush.pos || { x: 0, y: 0, size: 100 }
+  const k = p.size / 100
+  return {
+    background: blush.color,
+    opacity: blush.intensity * 0.5,
+    transform: `translate(${side * p.x * 0.25}px, ${p.y * 0.25}px) scale(${k})`,
+  }
+}
+
+const POS_SLIDERS = [
+  { key: 'y', min: -80, max: 80, label: 'blushUpDown' },
+  { key: 'x', min: -60, max: 60, label: 'blushInOut' },
+  { key: 'size', min: 60, max: 150, label: 'blushSize' },
+]
+
+function BlushPosition({ t, pos, onChange }) {
+  const changed = pos.x !== 0 || pos.y !== 0 || pos.size !== 100
+  return (
+    <div className="blush-pos">
+      <div className="row between">
+        <p className="label no-mb">{t('blushPos')}</p>
+        <button className="text-btn small" disabled={!changed} onClick={() => onChange({ x: 0, y: 0, size: 100 })}>
+          {t('reset')}
+        </button>
+      </div>
+      {POS_SLIDERS.map((s) => {
+        const v = pos[s.key]
+        return (
+          <label key={s.key} className="pos-row">
+            <span className="small">{t(s.label)}</span>
+            <input
+              type="range"
+              min={s.min}
+              max={s.max}
+              value={v}
+              onChange={(e) => onChange({ ...pos, [s.key]: +e.target.value })}
+              className="range"
+              style={{ '--fill': `${((v - s.min) / (s.max - s.min)) * 100}%` }}
+            />
+          </label>
+        )
+      })}
     </div>
   )
 }

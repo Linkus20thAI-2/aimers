@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Logo from '../components/Logo.jsx'
+import Logo, { Wordmark } from '../components/Logo.jsx'
 import TopBar from '../components/TopBar.jsx'
 
 export default function LoginScreen({ t, onLogin, onBack }) {
@@ -17,7 +17,7 @@ export default function LoginScreen({ t, onLogin, onBack }) {
       <TopBar title={t('login')} onBack={onBack} />
       <div className="center-col login-body">
         <Logo size={56} />
-        <h1 className="brand small-brand">TESTER</h1>
+        <h1 className="no-m"><Wordmark className="brand small-brand" /></h1>
         <form className="card full form" onSubmit={submit}>
           <label className="field">
             <span>{t('email')}</span>
@@ -31,7 +31,7 @@ export default function LoginScreen({ t, onLogin, onBack }) {
         </form>
         <div className="divider"><span>{t('orContinue')}</span></div>
         <div className="social full">
-          <button className="btn social-btn kakao" onClick={() => social('kakao')}>💬 {t('kakao')}</button>
+          <button className="btn social-btn kakao" onClick={() => social('kakao')}>{t('kakao')}</button>
           <button className="btn social-btn" onClick={() => social('google')}><b>G</b> {t('google')}</button>
           <button className="btn social-btn dark" onClick={() => social('apple')}>● {t('apple')}</button>
         </div>

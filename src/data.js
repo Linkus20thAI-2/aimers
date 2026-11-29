@@ -380,6 +380,7 @@ export function makeLayer(product, shadeIdx = 0) {
     shadeIdx,
     intensity: product.category === 'concealer' ? 80 : 70,
     visible: true,
+    pos: { x: 0, y: 0, size: 100 }, // blush only: outward(+)/inward(-), down(+)/up(-) in photo px, size %
     strokes: [], // concealer only: [{ size, pts: [[x, y], ...] }] in photo pixels
   }
 }
@@ -401,6 +402,7 @@ export function layersToMakeup(layers) {
     const v = { color: l.product.shades[l.shadeIdx].color, intensity: l.intensity / 100 }
     if (mode === 'base') m.base = v
     else if (mode === 'paint') m.concealer = { ...v, strokes: l.strokes || [] }
+    else if (l.category === 'blush') m.blush = { ...v, pos: l.pos || { x: 0, y: 0, size: 100 } }
     else m[l.category] = v
   }
   return m

@@ -1,16 +1,16 @@
 import { LANGUAGES } from '../i18n.js'
-import Logo from '../components/Logo.jsx'
+import Logo, { Wordmark } from '../components/Logo.jsx'
 
 export default function LanguageScreen({ t, lang, onPick, onNext }) {
   return (
     <div className="screen center-col lang-screen">
       <div className="hero">
         <Logo size={72} />
-        <h1 className="brand">TESTER</h1>
+        <h1><Wordmark /></h1>
         <p className="muted">{t('tagline')}</p>
       </div>
       <div className="card full">
-        <h2 className="section-title">🌐 {t('chooseLanguage')}</h2>
+        <h2 className="section-title">{t('chooseLanguage')}</h2>
         <div className="lang-list">
           {LANGUAGES.map((l) => (
             <button
