@@ -155,17 +155,6 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
             {active.category === 'lip' && (
               <>
                 <p className="label">{t('finishLabel')}</p>
-                <button
-                  className={'neutral-toggle' + (active.neutral ? ' on' : '')}
-                  onClick={() => update(active.id, { neutral: !active.neutral })}
-                  aria-pressed={!!active.neutral}
-                >
-                  <span className="switch" />
-                  <span>
-                    <strong>{t('neutralLip')}</strong>
-                    <span className="small">{t('neutralLipHint')}</span>
-                  </span>
-                </button>
                 <div className="finish-row">
                   {FINISH_KEYS.map((k) => (
                     <button

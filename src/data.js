@@ -490,7 +490,7 @@ export function layersToMakeup(layers) {
     if (mode === 'base') m.base = v
     else if (mode === 'paint') m.concealer = { ...v, strokes: l.strokes || [] }
     else if (l.category === 'blush') m.blush = { ...v, pos: l.pos || { x: 0, y: 0, size: 100 } }
-    else if (l.category === 'lip') m.lip = { ...v, finish: l.finish || guessFinish(l.product), neutral: !!l.neutral }
+    else if (l.category === 'lip') m.lip = { ...v, finish: l.finish || guessFinish(l.product) }
     else m[l.category] = v
   }
   return m

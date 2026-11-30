@@ -156,17 +156,6 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         ]
         return (
           <g className="mk-layer" transform={overlayTransform(lipW)}>
-            {lip.neutral && (
-              <>
-                {/* 입술색 죽이기: 붉은기 빼기 → 피부색 컨실러 */}
-                <g style={{ mixBlendMode: 'saturation' }} opacity={0.85} filter={`url(#l${uid})`}>
-                  <path d={shapes.lip} fill="#808080" />
-                </g>
-                <g opacity={0.6} filter={`url(#l${uid})`}>
-                  <path d={shapes.lip} fill="#e0bba8" />
-                </g>
-              </>
-            )}
             {/* blend mode sits on the filtered group so it mixes with the photo */}
             {blend.map(([mode, k]) =>
               k ? (

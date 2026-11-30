@@ -56,28 +56,8 @@ function pathOf(ctx, pts, idx) {
   ctx.closePath()
 }
 
-/** 볼 두 곳의 피부색 평균 (메이크업 그리기 전에 읽어요) — 입술색 죽이기에 써요 */
-function sampleSkin(ctx, pts, faceW) {
-  try {
-    const m = ctx.getTransform()
-    const r = Math.max(2, Math.round(faceW * 0.02))
-    let R = 0, G = 0, B = 0, n = 0
-    for (const i of CHEEKS) {
-      const q = m.transformPoint(new DOMPoint(pts[i].x, pts[i].y))
-      const d = ctx.getImageData(Math.round(q.x) - r, Math.round(q.y) - r, r * 2, r * 2).data
-      for (let k = 0; k < d.length; k += 4) {
-        R += d[k]; G += d[k + 1]; B += d[k + 2]; n++
-      }
-    }
-    return n ? `rgb(${Math.round(R / n)}, ${Math.round(G / n)}, ${Math.round(B / n)})` : null
-  } catch {
-    return null
-  }
-}
-
 function drawMakeup(ctx, pts, makeup, faceW) {
   const { base, eye, blush, lip } = makeup
-  const skin = lip?.neutral ? sampleSkin(ctx, pts, faceW) : null
   ctx.save()
 
   if (base) {
@@ -135,7 +115,7 @@ function drawMakeup(ctx, pts, makeup, faceW) {
     })
   }
 
-  if (lip) drawLip(ctx, pts, lip, faceW, skin)
+  if (lip) drawLip(ctx, pts, lip, faceW)
 
   ctx.restore()
 }
@@ -147,23 +127,10 @@ function lipPath(ctx, pts) {
 }
 
 /** 제형에 따라: 덮기(source-over) → 색만 바꾸기(color) → 물들기(multiply) → 윤기(screen) */
-function drawLip(ctx, pts, lip, faceW, skin) {
+function drawLip(ctx, pts, lip, faceW) {
   const f = LIP_FINISHES[lip.finish] || LIP_FINISHES.satin
   const a = lip.intensity
   ctx.filter = `blur(${Math.max(0.8, faceW * 0.0035 * f.blur)}px)`
-  if (lip.neutral) {
-    // 입술색 죽이기: 붉은기 빼고(채도 낮추기) → 피부색 컨실러를 얇게 → 그 위에 제품색
-    ctx.globalCompositeOperation = 'saturation'
-    ctx.fillStyle = 'rgba(128, 128, 128, 0.85)'
-    lipPath(ctx, pts)
-    ctx.fill('evenodd')
-    ctx.globalCompositeOperation = 'source-over'
-    ctx.globalAlpha = 0.6
-    ctx.fillStyle = skin || '#d9b3a2'
-    lipPath(ctx, pts)
-    ctx.fill('evenodd')
-    ctx.globalAlpha = 1
-  }
   const layers = [
     ['source-over', f.cover],
     ['color', f.color],
