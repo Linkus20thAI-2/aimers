@@ -22,13 +22,14 @@ export default function HomeScreen({ t, lang, profile, recent, go, openProduct }
           <p className="muted small">{t('hello')}</p>
           <h2 className="name">{profile.nickname || 'Guest'}</h2>
           <div className="chips">
-            <span className="chip sky">
+            {/* 설정한 항목은 포인트 색, 미설정은 회색 */}
+            <span className={'chip' + (profile.toneNumber ? ' sky' : '')}>
               {t('skinTone')} · {profile.toneNumber ? profile.toneNumber + t('toneSuffix') : t('notSet')}
             </span>
-            <span className="chip lime">
+            <span className={'chip' + (profile.personalColor ? ' sky' : '')}>
               {profile.personalColor ? t('pc.' + profile.personalColor) : t('personalColor') + ' · ' + t('notSet')}
             </span>
-            <span className="chip">
+            <span className={'chip' + (profile.skinType ? ' sky' : '')}>
               {profile.skinType ? t('st.' + profile.skinType) : t('skinType') + ' · ' + t('notSet')}
             </span>
           </div>
