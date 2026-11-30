@@ -47,7 +47,9 @@ const ko = {
   aiErrSetup: 'AI 사진 인식이 아직 준비되지 않았어요. 이름으로 검색해 주세요.',
   found: '제품을 찾았어요',
   oliveyoung: '올리브영 상세페이지 보기',
-  notInOliveyoung: '올리브영에 없는 제품이에요. 인터넷 상세페이지로 연결해 드릴게요.',
+  notInOliveyoung: '앱에 아직 등록되지 않은 제품이에요. 올리브영 검색이나 인터넷 상세페이지로 확인해 주세요.',
+  oliveyoungSearch: '올리브영에서 검색하기',
+  careOnly: '기초케어 제품은 색을 입혀 볼 수 없어요. 성분은 올리브영이나 상세페이지에서 확인해 주세요.',
   webDetail: '인터넷 상세페이지 보기',
   tryOn: '내 얼굴에 테스트 해보기',
   scanAgain: '다시 찍기',
@@ -132,7 +134,7 @@ const ko = {
     thin: '얇은', full: '도톰한', heart: '하트',
     short: '단발', long: '긴머리', bun: '묶음',
   },
-  cat: { lip: '립', blush: '블러셔', eye: '아이섀도', foundation: '파운데이션', cushion: '쿠션', concealer: '컨실러', eyeliner: '아이라이너', mascara: '마스카라' },
+  cat: { lip: '립', blush: '블러셔', eye: '아이섀도', foundation: '파운데이션', cushion: '쿠션', concealer: '컨실러', eyeliner: '아이라이너', mascara: '마스카라', skincare: '기초케어' },
 }
 
 const en = {
@@ -177,7 +179,9 @@ const en = {
   aiErrSetup: 'AI photo recognition is not set up yet. Please search by name.',
   found: 'Product found',
   oliveyoung: 'View on Olive Young',
-  notInOliveyoung: 'Not sold on Olive Young — we’ll link a product page from the web.',
+  notInOliveyoung: 'This product is not in our list yet. Check it on Olive Young search or a web product page.',
+  oliveyoungSearch: 'Search on Olive Young',
+  careOnly: 'Skincare products can’t be tried on. Check ingredients on Olive Young or the product page.',
   webDetail: 'View product page',
   tryOn: 'Try it on my face',
   scanAgain: 'Scan again',
@@ -261,7 +265,7 @@ const en = {
     thin: 'Thin', full: 'Full', heart: 'Heart',
     short: 'Short', long: 'Long', bun: 'Bun',
   },
-  cat: { lip: 'Lip', blush: 'Blush', eye: 'Eyeshadow', foundation: 'Foundation', cushion: 'Cushion', concealer: 'Concealer', eyeliner: 'Eyeliner', mascara: 'Mascara' },
+  cat: { lip: 'Lip', blush: 'Blush', eye: 'Eyeshadow', foundation: 'Foundation', cushion: 'Cushion', concealer: 'Concealer', eyeliner: 'Eyeliner', mascara: 'Mascara', skincare: 'Skincare' },
 }
 
 const ja = {

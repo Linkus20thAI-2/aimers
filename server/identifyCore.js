@@ -1,17 +1,18 @@
 // Server-only. Never import this file from src/ (browser code).
 import { createHash } from 'node:crypto'
 
-const CATEGORIES = ['lip', 'blush', 'eye', 'foundation', 'cushion', 'concealer', 'eyeliner', 'mascara']
+const CATEGORIES = ['lip', 'blush', 'eye', 'foundation', 'cushion', 'concealer', 'eyeliner', 'mascara', 'skincare']
 const MAX_IMAGE_CHARS = 2_000_000 // ~1.5MB of base64
 const RATE_LIMIT = 8 // requests per IP per minute (best effort, per instance)
 const cache = new Map()
 const hits = new Map()
 
-const PROMPT = `You identify cosmetic products from a photo.
+const PROMPT = `You identify makeup and skincare products from a photo.
 Reply with JSON only:
 {"found":boolean,"name":string,"brand":string,"category":one of ${JSON.stringify(CATEGORIES)},"shades":[{"name":string,"color":"#rrggbb"}]}
 Rules: if no cosmetic product is clearly visible, reply {"found":false}.
-Use the name and brand printed on the package when readable. Give 1-3 shades with the visible product color.`
+Use the name and brand printed on the package when readable. Give 1-3 shades with the visible product color.
+Use category "skincare" for toner, serum, essence, ampoule, lotion, cream, sunscreen, cleanser and similar care products, and reply "shades":[] for them.`
 
 function fail(status, error) {
   return { status, body: { error } }
@@ -28,6 +29,7 @@ function rateLimited(ip) {
 
 function clean(raw) {
   if (!raw || raw.found !== true || typeof raw.name !== 'string' || !raw.name.trim()) return { found: false }
+  const category = CATEGORIES.includes(raw.category) ? raw.category : 'lip'
   const shades = (Array.isArray(raw.shades) ? raw.shades : [])
     .filter((s) => s && /^#[0-9a-f]{6}$/i.test(s.color))
     .slice(0, 3)
@@ -36,8 +38,8 @@ function clean(raw) {
     found: true,
     name: raw.name.trim().slice(0, 80),
     brand: String(raw.brand || '').trim().slice(0, 40),
-    category: CATEGORIES.includes(raw.category) ? raw.category : 'lip',
-    shades: shades.length ? shades : [{ name: 'Default', color: '#d0607a' }],
+    category,
+    shades: category === 'skincare' ? [] : shades.length ? shades : [{ name: 'Default', color: '#d0607a' }],
   }
 }
 

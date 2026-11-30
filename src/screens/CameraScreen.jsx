@@ -261,7 +261,7 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
         </p>
         <h2 className="product-name">{product.name}</h2>
 
-        {mode === 'swatch' ? (
+        {mode === 'care' ? null : mode === 'swatch' ? (
           <div className="swatch-list">
             {product.shades.map((s) => (
               <div key={s.name} className="swatch-item">
@@ -312,13 +312,18 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
       ) : (
         <>
           <p className="note">{t('notInOliveyoung')}</p>
+          <a className="btn link-btn oy" href={oliveYoungUrl(product)} target="_blank" rel="noreferrer">
+            <span className="oy-mark">OY</span> {t('oliveyoungSearch')} ↗
+          </a>
           <a className="btn link-btn" href={webUrl(product)} target="_blank" rel="noreferrer">
             {t('webDetail')} ↗
           </a>
         </>
       )}
 
-      {mode === 'swatch' ? (
+      {mode === 'care' ? (
+        <p className="note">{t('careOnly')}</p>
+      ) : mode === 'swatch' ? (
         <p className="note">{t('swatchOnly')}</p>
       ) : (
         <button className="btn primary full big" onClick={onTryOn}>
