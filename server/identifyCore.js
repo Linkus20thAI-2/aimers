@@ -54,7 +54,7 @@ function clean(raw) {
 export async function identify({ method, body, headers, ip, env }) {
   if (method !== 'POST') return fail(405, 'method_not_allowed')
   if (env.AI_DISABLED === '1') return fail(503, 'ai_disabled')
-  if (env.DEMO_ACCESS_CODE && headers['x-demo-code'] !== env.DEMO_ACCESS_CODE) return fail(401, 'unauthorized')
+  if (env.DEMO_ACCESS_CODE && String(headers['x-demo-code'] || '').trim() !== env.DEMO_ACCESS_CODE.trim()) return fail(401, 'unauthorized')
   if (!env.OPENAI_API_KEY) return fail(503, 'not_configured')
 
   const image = body && body.image

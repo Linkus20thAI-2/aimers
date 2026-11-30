@@ -163,6 +163,18 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
   )
 }
 
+/**
+ * 붙여넣은 값을 코드만 남게 정리해요.
+ * 받은 메시지 통째로("DEMO_ACCESS_CODE=…"), 링크 통째로("…?code=…"), 앞뒤 공백·줄바꿈·보이지 않는 문자도 처리.
+ */
+export function cleanDemoCode(raw) {
+  let s = String(raw || '').replace(/[\s​-‍﻿]/g, '')
+  const fromLink = s.match(/[?&]code=([^&#]+)/)
+  if (fromLink) s = decodeURIComponent(fromLink[1])
+  s = s.replace(/^DEMO_ACCESS_CODE[=:]/i, '')
+  return s.replace(/^["']|["']$/g, '')
+}
+
 function DemoCodeForm({ t, onSaved }) {
   const [code, setCode] = useState('')
   return (
@@ -170,7 +182,7 @@ function DemoCodeForm({ t, onSaved }) {
       className="search-row"
       onSubmit={(e) => {
         e.preventDefault()
-        const v = code.trim()
+        const v = cleanDemoCode(code)
         if (!v) return
         try {
           localStorage.setItem('demoCode', v)
