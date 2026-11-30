@@ -2,11 +2,12 @@ import Icon from '../components/Icon.jsx'
 import { useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
-import LiveFaceAR from '../components/LiveFaceAR.jsx'
-import { canTryOn, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
+import LiveFaceAR, { PhotoFaceAR } from '../components/LiveFaceAR.jsx'
+import { FINISH_KEYS, canTryOn, guessFinish, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
 
 export default function TryOnScreen({ t, profile, layers, setLayers, recent, focus, onBack }) {
-  const [mode, setMode] = useState('model') // model | face
+  const [mode, setMode] = useState('model') // model | face | photo
+  const [facePhoto, setFacePhoto] = useState(null) // 불러온 내 사진 (이 화면 안에서만 사용)
   const [selected, setSelected] = useState(focus || layers[layers.length - 1]?.id)
   const [peek, setPeek] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -67,13 +68,18 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
         <button className={mode === 'face' ? 'on' : ''} onClick={() => setMode('face')}>
           {t('myFace')}
         </button>
+        <button className={mode === 'photo' ? 'on' : ''} onClick={() => setMode('photo')}>
+          {t('myPhoto')}
+        </button>
       </div>
 
       <div className="tryon-stage">
         {mode === 'model' ? (
           <PhotoModel gender={gender} face={profile.face} makeup={makeup} onPaint={painting ? onPaint : undefined} />
-        ) : (
+        ) : mode === 'face' ? (
           <LiveFaceAR t={t} makeup={makeup} />
+        ) : (
+          <PhotoFaceAR t={t} makeup={makeup} photo={facePhoto} onPick={setFacePhoto} />
         )}
 
         {painting && <p className="paint-hint">{t('paintHint')}</p>}
@@ -146,6 +152,33 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
                 />
               ))}
             </div>
+            {active.category === 'lip' && (
+              <>
+                <p className="label">{t('finishLabel')}</p>
+                <button
+                  className={'neutral-toggle' + (active.neutral ? ' on' : '')}
+                  onClick={() => update(active.id, { neutral: !active.neutral })}
+                  aria-pressed={!!active.neutral}
+                >
+                  <span className="switch" />
+                  <span>
+                    <strong>{t('neutralLip')}</strong>
+                    <span className="small">{t('neutralLipHint')}</span>
+                  </span>
+                </button>
+                <div className="finish-row">
+                  {FINISH_KEYS.map((k) => (
+                    <button
+                      key={k}
+                      className={'pick' + ((active.finish || guessFinish(active.product)) === k ? ' on' : '')}
+                      onClick={() => update(active.id, { finish: k })}
+                    >
+                      {t('finish.' + k)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <p className="label">
               {t('intensity')} · {active.intensity}%
             </p>

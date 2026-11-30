@@ -267,9 +267,10 @@ async function identifyImage(dataUrl) {
     name: data.name,
     brand: data.brand,
     category: data.category,
+    finish: data.finish || null,
     inOliveYoung: false,
     shades: data.shades,
-    ingredients: [],
+    ingredients: Array.isArray(data.ingredients) ? data.ingredients : [], // 사진에 전성분이 찍혔을 때만 채워짐
   }
 }
 
@@ -391,6 +392,72 @@ export const PHOTO_MODELS = {
 
 // ---- Makeup layers ---------------------------------------------------------
 // A layer = one product applied on the face. One layer per category.
+/**
+ * 립 제형별로 입술에 올라가는 방식. 사진 모델과 내 얼굴(AR)이 같은 값을 써요.
+ *   cover: 원래 입술색을 덮는 정도(제품색을 그대로 얹음) — 누드처럼 입술보다 밝은 색은 이게 있어야 밝아져요
+ *   color: 입술 결(주름·명암)은 두고 색만 바꾸는 정도
+ *   stain: 입술에 물드는 정도(곱하기) — 틴트처럼 투명하게 물든 느낌
+ *   shine: 윤기 하이라이트 세기
+ *   blur:  경계 번짐(매트·벨벳은 조금 더 보송하게)
+ */
+export const LIP_FINISHES = {
+  matte: { cover: 0.62, color: 0.55, stain: 0.1, shine: 0, blur: 1.6 },
+  satin: { cover: 0.5, color: 0.55, stain: 0.12, shine: 0.14, blur: 1.2 },
+  gloss: { cover: 0.32, color: 0.5, stain: 0.1, shine: 0.42, blur: 1 },
+  tint: { cover: 0.14, color: 0.45, stain: 0.32, shine: 0.12, blur: 1.2 },
+  sheer: { cover: 0.12, color: 0.35, stain: 0.12, shine: 0.3, blur: 1 },
+}
+export const FINISH_KEYS = Object.keys(LIP_FINISHES)
+
+/** 제품 이름에서 제형 추측 (AI가 못 줬을 때) */
+export function guessFinish(product) {
+  if (product.finish && LIP_FINISHES[product.finish]) return product.finish
+  const n = `${product.name || ''}`.toLowerCase()
+  if (/(글로스|gloss|글래스|glass|shine|샤인)/.test(n)) return 'gloss'
+  if (/(틴트|tint|워터|water|stain)/.test(n)) return 'tint'
+  if (/(매트|matte|벨벳|velvet|블러|blur|파우더|powder)/.test(n)) return 'matte'
+  if (/(밤|balm|sheer|플럼퍼|plump)/.test(n)) return 'sheer'
+  return 'satin'
+}
+
+// ---- 퍼스널 컬러 → 색 추천 (간단 규칙) ----------------------------------------
+// 웜/쿨: 색상각이 주황·코랄·브라운 쪽이면 웜, 핑크·베리·모브·퍼플 쪽이면 쿨.
+// 밝기: 봄·여름은 밝고 부드러운 색, 가을·겨울은 깊은 색.
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16)
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+  const max = Math.max(r, g, b), min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return { h: 0, s: 0, l }
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h: h * 60, s, l }
+}
+const PC = {
+  spring: { warm: true, light: true },
+  summer: { warm: false, light: true },
+  autumn: { warm: true, light: false },
+  winter: { warm: false, light: false },
+}
+export function shadeTone(hex) {
+  const { h, s, l } = hexToHsl(hex)
+  const warm = (h >= 0 && h < 45) || (h >= 345 && s < 0.45) // 주황·코랄·누드·브라운
+  return { warm, light: l >= 0.58 }
+}
+const RECO_CATEGORIES = ['lip', 'blush', 'eye']
+/** 퍼스널 컬러에 맞는 호수 이름 목록. 맞는 게 없으면 빈 목록. */
+export function recommendShades(product, personalColor) {
+  const want = PC[personalColor]
+  if (!want || !RECO_CATEGORIES.includes(product.category)) return []
+  const scored = product.shades.map((s) => {
+    const tone = shadeTone(s.color)
+    return { name: s.name, score: (tone.warm === want.warm ? 2 : 0) + (tone.light === want.light ? 1 : 0) }
+  })
+  const best = Math.max(...scored.map((x) => x.score))
+  return best >= 2 ? scored.filter((x) => x.score === best).map((x) => x.name) : []
+}
+
 export function makeLayer(product, shadeIdx = 0) {
   return {
     id: product.category,
@@ -401,6 +468,7 @@ export function makeLayer(product, shadeIdx = 0) {
     visible: true,
     pos: { x: 0, y: 0, size: 100 }, // blush only: outward(+)/inward(-), down(+)/up(-) in photo px, size %
     strokes: [], // concealer only: [{ size, pts: [[x, y], ...] }] in photo pixels
+    finish: product.category === 'lip' ? guessFinish(product) : null, // lip only: matte | satin | gloss | tint | sheer
   }
 }
 export function upsertLayer(layers, layer) {
@@ -422,6 +490,7 @@ export function layersToMakeup(layers) {
     if (mode === 'base') m.base = v
     else if (mode === 'paint') m.concealer = { ...v, strokes: l.strokes || [] }
     else if (l.category === 'blush') m.blush = { ...v, pos: l.pos || { x: 0, y: 0, size: 100 } }
+    else if (l.category === 'lip') m.lip = { ...v, finish: l.finish || guessFinish(l.product), neutral: !!l.neutral }
     else m[l.category] = v
   }
   return m

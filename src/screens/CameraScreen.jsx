@@ -1,7 +1,7 @@
 import Icon from '../components/Icon.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
-import { CATALOG, identifyProduct, oliveYoungUrl, tryOnMode, webUrl } from '../data.js'
+import { CATALOG, identifyProduct, oliveYoungUrl, recommendShades, tryOnMode, webUrl } from '../data.js'
 import { avoidLabel, findAvoided } from '../ingredients.js'
 
 export function useCamera(facingMode = 'environment') {
@@ -336,9 +336,13 @@ function Scanner({ t, finding, photo, msg, needCode, onCodeSaved, onDetect, onIm
   )
 }
 
+const RECO_SHOWN = ['lip', 'blush', 'eye']
+
 function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain }) {
   const flagged = findAvoided(product.ingredients, profile.avoid)
+  const hasIngredients = product.ingredients.length > 0
   const mode = tryOnMode(product.category)
+  const picks = recommendShades(product, profile.personalColor)
   return (
     <div className="result">
       <div className="result-hero">
@@ -372,12 +376,26 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
         ) : (
           <div className="shade-row">
             {product.shades.map((s) => (
-              <span key={s.name} className="shade-dot" style={{ background: s.color }} title={s.name} />
+              <span
+                key={s.name}
+                className={'shade-dot' + (picks.includes(s.name) ? ' reco' : '')}
+                style={{ background: s.color }}
+                title={s.name}
+              />
             ))}
           </div>
         )}
 
-        {profile.avoid.length > 0 && (
+        {profile.personalColor && RECO_SHOWN.includes(product.category) && (
+          <p className={'reco-line' + (picks.length ? '' : ' none')}>
+            {picks.length
+              ? t('recoFor').replace('{pc}', t('pc.' + profile.personalColor)) + ' ' + picks.join(', ')
+              : t('recoNone').replace('{pc}', t('pc.' + profile.personalColor))}
+          </p>
+        )}
+
+        {profile.avoid.length > 0 && !hasIngredients && <div className="ing-check unknown">{t('ingUnknown')}</div>}
+        {profile.avoid.length > 0 && hasIngredients && (
           <div className={'ing-check ' + (flagged.length ? 'warn' : 'ok')}>
             {flagged.length ? (
               <>

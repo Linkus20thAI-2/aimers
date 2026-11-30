@@ -4,13 +4,17 @@ import { createHash } from 'node:crypto'
 const CATEGORIES = ['lip', 'blush', 'eye', 'foundation', 'cushion', 'concealer', 'eyeliner', 'mascara', 'skincare']
 const MAX_IMAGE_CHARS = 2_000_000 // ~1.5MB of base64
 const RATE_LIMIT = 8 // requests per IP per minute (best effort, per instance)
+const FINISHES = ['matte', 'satin', 'gloss', 'tint', 'sheer']
 const cache = new Map()
 const hits = new Map()
 
 const PROMPT = `You identify makeup and skincare products from a photo.
 Reply with JSON only:
-{"found":boolean,"name":string,"brand":string,"category":one of ${JSON.stringify(CATEGORIES)},"shades":[{"name":string,"color":"#rrggbb"}]}
+{"found":boolean,"name":string,"brand":string,"category":one of ${JSON.stringify(CATEGORIES)},"finish":one of ${JSON.stringify(FINISHES)} or null,"ingredients":[string],"shades":[{"name":string,"color":"#rrggbb"}]}
 Rules:
+- ingredients: copy the ingredient list (전성분 / Ingredients) only if it is printed and readable in this photo, in printed order and language. Never guess or fill in ingredients from memory; otherwise reply [].
+- finish (lip products only, else null): how it looks on the lips. Decide from words printed on the product first ("글로스/gloss/글래스/glass/shine" → gloss, "틴트/tint/워터/water/stain" → tint, "매트/matte/벨벳/velvet/블러/blur/파우더" → matte, "새틴/satin/크림/cream/립스틱" with no other hint → satin, "밤/balm/플럼퍼/sheer/글로우 립밤" → sheer), then from what you know about that exact product line.
+- Shade color must be the color it looks like when applied, not the bullet/package color. Nude, beige and MLBB shades are light and muted (e.g. #c99a86, #d8a691), never a saturated red or pink.
 - The photo may show only part of a product: the bottom sticker, a cap, a side label, small printed or curved text, often Korean, held in a hand and close up. Treat readable product text as enough to identify the product, even if the whole package is not visible.
 - Read every printed word carefully, including small and curved text. Use the brand and product name exactly as printed (keep Korean, e.g. "롬앤", "글래스팅 컬러 글로스"). Ignore manufacturer/distributor lines (e.g. "화장품책임판매업자 ...") and expiry dates or batch codes.
 - If a shade number/name is printed (e.g. "12 크림 쉘"), the first shade must be that one with that exact name.
@@ -43,6 +47,11 @@ function clean(raw) {
     name: raw.name.trim().slice(0, 80),
     brand: String(raw.brand || '').trim().slice(0, 40),
     category,
+    finish: category === 'lip' && FINISHES.includes(raw.finish) ? raw.finish : null,
+    ingredients: (Array.isArray(raw.ingredients) ? raw.ingredients : [])
+      .map((x) => String(x || '').trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 80),
     shades: category === 'skincare' ? [] : shades.length ? shades : [{ name: 'Default', color: '#d0607a' }],
   }
 }
