@@ -302,8 +302,18 @@ export async function identifyProduct(query) {
   }
 }
 
+// 시연용 제품의 올리브영 상품번호(goodsNo). 올리브영은 공개 API가 없어서 상세페이지 번호를 자동으로 알 수 없어요.
+// 상품 페이지 주소의 goodsNo=A000000XXXXXX 값을 '브랜드 제품명' 키로 넣으면 검색 대신 그 상세페이지로 바로 열려요.
+const OY_GOODS = {
+  '롬앤 글래스팅 컬러 글로스': 'A000000197231', // 12 크림 쉘 포함된 본품 페이지 (12/1 확인)
+}
+const oyKey = (p) => `${p.brand || ''} ${p.name || ''}`.replace(/\s+/g, ' ').trim()
+
 export function oliveYoungUrl(p) {
-  return 'https://www.oliveyoung.co.kr/store/search/getSearchMain.do?query=' + encodeURIComponent(p.name)
+  const goodsNo = p.oyGoodsNo || OY_GOODS[oyKey(p)]
+  if (goodsNo) return 'https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=' + encodeURIComponent(goodsNo)
+  // 번호가 없으면 브랜드 + 제품명으로 검색 (제품명만 넣을 때보다 첫 결과가 정확해요)
+  return 'https://www.oliveyoung.co.kr/store/search/getSearchMain.do?query=' + encodeURIComponent(oyKey(p))
 }
 export function webUrl(p) {
   return 'https://www.google.com/search?q=' + encodeURIComponent(`${p.brand} ${p.name} 상세페이지`.trim())

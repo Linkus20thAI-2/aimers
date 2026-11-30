@@ -1,13 +1,13 @@
 :root {
   /* Beautester design system (Figma: 디자인 재료) — 무채색 + 포인트 1색 */
-  --sky: #2D4BD8;      /* accent */
-  --sky-600: #2440B8;
-  --sky-50: #F1F3FC;
-  --sky-100: #E3E8FA;
-  --lime: #2D4BD8;     /* 포인트 색은 하나만: 예전 연두 자리도 accent */
-  --lime-600: #2D4BD8;
-  --lime-50: #F1F3FC;
-  --lime-100: #E3E8FA;
+  --sky: #15825A;      /* accent (대표색) */
+  --sky-600: #0F6847;  /* 진한색 */
+  --sky-50: #E8F5EF;   /* 연한 배경 */
+  --sky-100: #D2EBDF;
+  --lime: #15825A;     /* 포인트 색은 하나만: 예전 연두 자리도 accent */
+  --lime-600: #0F6847;
+  --lime-50: #E8F5EF;
+  --lime-100: #D2EBDF;
   --ink: #1C1B1A;
   --ink-2: #3A3836;
   --muted: #6B6762;
@@ -295,7 +295,7 @@ input { font: inherit; }
 .live-face { position: absolute; inset: 0; background: var(--ink); }
 .face-guide {
   position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
-  width: 52%; aspect-ratio: 0.78; border-radius: 50%; border: 2px dashed rgba(45, 75, 216, 0.85);
+  width: 52%; aspect-ratio: 0.78; border-radius: 50%; border: 2px dashed rgba(21, 130, 90, 0.85);
 }
 .ov { position: absolute; mix-blend-mode: multiply; filter: blur(6px); border-radius: 50%; }
 .ov.lip { width: 32%; height: 9%; left: 34%; top: 72%; }
