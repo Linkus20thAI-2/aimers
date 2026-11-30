@@ -73,6 +73,7 @@ export const DEFAULT_PROFILE = {
 //   base   – foundation / cushion: recolours the skin with the product shade
 //   paint  – concealer: drag on the face to dab it on and check the match
 //   swatch – eyeliner / mascara: only the colours are shown
+//   care   – skincare: no colour, info and ingredients only
 export const CATEGORIES = {
   lip: 'apply',
   blush: 'apply',
@@ -82,7 +83,10 @@ export const CATEGORIES = {
   concealer: 'paint',
   eyeliner: 'swatch',
   mascara: 'swatch',
+  skincare: 'care',
 }
+// Types that can be added as a makeup layer on the face
+export const canTryOn = (category) => ['apply', 'base', 'paint'].includes(tryOnMode(category))
 export const tryOnMode = (category) => CATEGORIES[category] || 'swatch'
 
 // ---- Demo product catalog --------------------------------------------------

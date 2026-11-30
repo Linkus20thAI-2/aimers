@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
 import { useCamera } from './CameraScreen.jsx'
-import { layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
+import { canTryOn, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
 
 export default function TryOnScreen({ t, profile, layers, setLayers, recent, focus, onBack }) {
   const [mode, setMode] = useState('model') // model | face
@@ -28,7 +28,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
     setSelected(layer.id)
     setAdding(false)
   }
-  const addable = recent.filter((p) => tryOnMode(p.category) !== 'swatch' && !layers.some((l) => l.product.id === p.id))
+  const addable = recent.filter((p) => canTryOn(p.category) && !layers.some((l) => l.product.id === p.id))
 
   // Concealer: drag on the model to dab it on.
   const painting = mode === 'model' && active && tryOnMode(active.category) === 'paint'
