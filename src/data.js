@@ -223,8 +223,8 @@ const KEYWORDS = [
   [/(섀도|shadow|eye|아이)/, 'eye'],
 ]
 
-/** Shrink a photo before upload (longest side ≤ 768px) to keep requests small and cheap. */
-function shrinkImage(dataUrl, max = 768) {
+/** Shrink a photo before upload (longest side ≤ 1536px): small enough to send, big enough to read small label text. */
+function shrinkImage(dataUrl, max = 1536) {
   return new Promise((resolve) => {
     const img = new Image()
     img.onload = () => {

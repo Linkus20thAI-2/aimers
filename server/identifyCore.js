@@ -10,8 +10,12 @@ const hits = new Map()
 const PROMPT = `You identify makeup and skincare products from a photo.
 Reply with JSON only:
 {"found":boolean,"name":string,"brand":string,"category":one of ${JSON.stringify(CATEGORIES)},"shades":[{"name":string,"color":"#rrggbb"}]}
-Rules: if no cosmetic product is clearly visible, reply {"found":false}.
-Use the name and brand printed on the package when readable. Give 1-3 shades with the visible product color.
+Rules:
+- The photo may show only part of a product: the bottom sticker, a cap, a side label, small printed or curved text, often Korean, held in a hand and close up. Treat readable product text as enough to identify the product, even if the whole package is not visible.
+- Read every printed word carefully, including small and curved text. Use the brand and product name exactly as printed (keep Korean, e.g. "롬앤", "글래스팅 컬러 글로스"). Ignore manufacturer/distributor lines (e.g. "화장품책임판매업자 ...") and expiry dates or batch codes.
+- If a shade number/name is printed (e.g. "12 크림 쉘"), the first shade must be that one with that exact name.
+- Shade color: use the product color if it is visible. If only the package or label is visible, estimate the shade's typical color from its name and your product knowledge, not from the packaging color.
+- Give 1-3 shades. Reply {"found":false} only when you cannot read a product name or brand and no cosmetic product is visible.
 Use category "skincare" for toner, serum, essence, ampoule, lotion, cream, sunscreen, cleanser and similar care products, and reply "shades":[] for them.`
 
 function fail(status, error) {
@@ -68,10 +72,10 @@ export async function identify({ method, body, headers, ip, env }) {
       body: JSON.stringify({
         model: env.OPENAI_MODEL || 'gpt-4o-mini',
         response_format: { type: 'json_object' },
-        max_completion_tokens: 300,
+        max_completion_tokens: 400,
         messages: [
           { role: 'system', content: PROMPT },
-          { role: 'user', content: [{ type: 'image_url', image_url: { url: image, detail: 'low' } }] },
+          { role: 'user', content: [{ type: 'image_url', image_url: { url: image, detail: 'high' } }] },
         ],
       }),
       signal: AbortSignal.timeout(25_000),

@@ -8,6 +8,9 @@ export function useCamera(facingMode = 'environment') {
   const videoRef = useRef(null)
   const [error, setError] = useState(null)
   const [ready, setReady] = useState(false)
+  const trackRef = useRef(null)
+  const [hwZoom, setHwZoom] = useState(null) // { min, max } when the camera supports real zoom
+  const [zoom, setZoomState] = useState(1)
 
   useEffect(() => {
     let stream
@@ -17,6 +20,14 @@ export function useCamera(facingMode = 'environment') {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported')
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false })
         if (cancelled) return stream.getTracks().forEach((t) => t.stop())
+        const track = stream.getVideoTracks()[0]
+        trackRef.current = track
+        const caps = track?.getCapabilities?.() || {}
+        if (caps.zoom && caps.zoom.max > caps.zoom.min) setHwZoom({ min: caps.zoom.min, max: caps.zoom.max })
+        // 가까이 대도 초점이 따라오도록 연속 초점(지원하는 폰만)
+        if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+          track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {})
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream
           await videoRef.current.play().catch(() => {})
@@ -29,23 +40,40 @@ export function useCamera(facingMode = 'environment') {
     start()
     return () => {
       cancelled = true
+      trackRef.current = null
       stream?.getTracks().forEach((t) => t.stop())
     }
   }, [facingMode])
 
-  return { videoRef, error, ready }
+  // 확대: 카메라가 실제 줌을 지원하면 카메라 줌, 아니면 화면 확대 + 찍을 때 가운데만 잘라내기(디지털 줌)
+  const setZoom = useCallback(
+    (z) => {
+      setZoomState(z)
+      const track = trackRef.current
+      if (hwZoom && track) {
+        const v = Math.min(hwZoom.max, Math.max(hwZoom.min, z))
+        track.applyConstraints({ advanced: [{ zoom: v }] }).catch(() => {})
+      }
+    },
+    [hwZoom],
+  )
+  const digitalZoom = hwZoom ? 1 : zoom
+
+  return { videoRef, error, ready, zoom, setZoom, digitalZoom, maxZoom: hwZoom ? Math.min(hwZoom.max, 5) : 3 }
 }
 
-/** Grab the current video frame as a JPEG data URL (longest side ≤ 1280px). */
-function captureFrame(video) {
-  const w = video.videoWidth
-  const h = video.videoHeight
-  if (!w || !h) return null
-  const k = Math.min(1, 1280 / Math.max(w, h))
+/** Grab the current video frame as a JPEG data URL (longest side ≤ 1600px). zoom > 1 keeps only the centre. */
+function captureFrame(video, zoom = 1) {
+  const vw = video.videoWidth
+  const vh = video.videoHeight
+  if (!vw || !vh) return null
+  const w = vw / zoom
+  const h = vh / zoom
+  const k = Math.min(1, 1600 / Math.max(w, h))
   const cv = document.createElement('canvas')
   cv.width = Math.round(w * k)
   cv.height = Math.round(h * k)
-  cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height)
+  cv.getContext('2d').drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, cv.width, cv.height)
   return cv.toDataURL('image/jpeg', 0.9)
 }
 
@@ -71,18 +99,21 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
   const [query, setQuery] = useState('')
   const [photo, setPhoto] = useState(null) // the snapped / uploaded image
   const [msg, setMsg] = useState('')
+  const [needCode, setNeedCode] = useState(false)
 
   const lookup = useCallback(
     async (q) => {
       if (!q || finding) return
       setFinding(true)
       setMsg('')
+      setNeedCode(false)
       try {
         const p = await identifyProduct(q)
         if (p) onFound(p)
         else setMsg(t('aiNotFound'))
       } catch (e) {
         setMsg(t(AI_ERROR_KEYS[e?.message] || 'aiError'))
+        if (e?.message === 'unauthorized') setNeedCode(true)
       }
       setFinding(false)
     },
@@ -119,6 +150,11 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
           onDetect={lookup}
           onImage={lookupImage}
           msg={msg}
+          needCode={needCode}
+          onCodeSaved={() => {
+            setNeedCode(false)
+            setMsg(t('demoCodeSaved'))
+          }}
           query={query}
           setQuery={setQuery}
         />
@@ -127,12 +163,44 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
   )
 }
 
-function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery }) {
-  const { videoRef, error, ready } = useCamera('environment')
+function DemoCodeForm({ t, onSaved }) {
+  const [code, setCode] = useState('')
+  return (
+    <form
+      className="search-row"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const v = code.trim()
+        if (!v) return
+        try {
+          localStorage.setItem('demoCode', v)
+        } catch {
+          /* storage blocked */
+        }
+        onSaved()
+      }}
+    >
+      <input value={code} onChange={(e) => setCode(e.target.value)} placeholder={t('demoCodePlaceholder')} autoComplete="off" />
+      <button className="btn primary small" type="submit">
+        {t('demoCodeSave')}
+      </button>
+    </form>
+  )
+}
+
+function Scanner({ t, finding, photo, msg, needCode, onCodeSaved, onDetect, onImage, query, setQuery }) {
+  const { videoRef, error, ready, zoom, setZoom, digitalZoom, maxZoom } = useCamera('environment')
+  const zoomSteps = [1, 2, 3, 5].filter((z) => z <= maxZoom)
   const hasDetector = typeof window !== 'undefined' && 'BarcodeDetector' in window
   const detectingRef = useRef(false)
   const fileRef = useRef(null)
   const [flash, setFlash] = useState(false)
+  const [full, setFull] = useState(false) // 전체화면 카메라
+
+  // 결과 안내(못 찾음·오류 등)가 나오면 전체화면을 닫아 문구가 보이게
+  useEffect(() => {
+    if (msg) setFull(false)
+  }, [msg])
 
   // Auto-detect QR / barcodes where the browser supports it.
   useEffect(() => {
@@ -160,7 +228,7 @@ function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery })
   }, [ready, hasDetector, finding, onDetect, videoRef])
 
   const shoot = () => {
-    const img = videoRef.current && captureFrame(videoRef.current)
+    const img = videoRef.current && captureFrame(videoRef.current, digitalZoom)
     if (!img) return
     setFlash(true)
     setTimeout(() => setFlash(false), 180)
@@ -180,8 +248,16 @@ function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery })
 
   return (
     <>
+      <div className={'cam-area' + (full ? ' full' : '')}>
       <div className="viewfinder">
-        <video ref={videoRef} playsInline muted />
+        <button
+          className="vf-full-btn"
+          onClick={() => setFull((v) => !v)}
+          aria-label={full ? t('exitFullscreen') : t('fullscreen')}
+        >
+          <Icon name={full ? 'close' : 'expand'} size={20} />
+        </button>
+        <video ref={videoRef} playsInline muted style={digitalZoom > 1 ? { transform: `scale(${digitalZoom})` } : undefined} />
         {finding && photo && <img className="vf-photo" src={photo} alt="" />}
         {!ready && !error && <div className="vf-placeholder"><Icon name="camera" size={40} /></div>}
         {error && !photo && <div className="vf-placeholder vf-error">{t('cameraDenied')}</div>}
@@ -192,6 +268,15 @@ function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery })
           <i className="c br" />
           {!finding && <span className="scanline" />}
         </div>
+        {ready && !finding && (
+          <div className="zoom-chips" role="group" aria-label={t('zoom')}>
+            {zoomSteps.map((z) => (
+              <button key={z} className={zoom === z ? 'on' : ''} onClick={() => setZoom(z)}>
+                {z}×
+              </button>
+            ))}
+          </div>
+        )}
         <p className="vf-hint">{finding ? t('aiFinding') : t('scanning')}</p>
         {finding && (
           <div className="vf-finding">
@@ -216,9 +301,11 @@ function Scanner({ t, finding, photo, msg, onDetect, onImage, query, setQuery })
         </button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
       </div>
+      </div>
 
       <div className="scanner-panel">
         {msg && <p className="note warn">{msg}</p>}
+        {needCode && <DemoCodeForm t={t} onSaved={onCodeSaved} />}
         {!hasDetector && <p className="note">{t('barcodeUnsupported')}</p>}
         <form
           className="search-row"
