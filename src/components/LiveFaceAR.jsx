@@ -144,23 +144,33 @@ function drawLip(ctx, pts, lip, faceW) {
     ctx.fill('evenodd')
   }
   if (f.shine) {
-    // 아랫입술 가운데·윗입술 가운데에 부드러운 하이라이트
-    ctx.globalCompositeOperation = 'screen'
-    ctx.filter = `blur(${faceW * 0.012}px)`
+    const k = f.shine * Math.min(1, a + 0.3)
+    const lipW = Math.hypot(pts[291].x - pts[61].x, pts[291].y - pts[61].y)
+    const ang = Math.atan2(pts[291].y - pts[61].y, pts[291].x - pts[61].x) // 얼굴 기울기 따라가기
     ctx.save()
     lipPath(ctx, pts)
     ctx.clip('evenodd')
-    const lipW = Math.hypot(pts[291].x - pts[61].x, pts[291].y - pts[61].y)
-    const spots = [
-      { p: pts[17], q: pts[14], rx: 0.2, ry: 0.07, k: 1 }, // 아랫입술
-      { p: pts[0], q: pts[13], rx: 0.12, ry: 0.04, k: 0.55 }, // 윗입술
+
+    // ① 촉촉한 윤기: 입술 전체를 살짝 밝게(질감은 그대로 남도록 soft-light)
+    ctx.globalCompositeOperation = 'soft-light'
+    ctx.filter = `blur(${faceW * 0.006}px)`
+    ctx.fillStyle = `rgba(255, 255, 255, ${k * 0.55})`
+    lipPath(ctx, pts)
+    ctx.fill('evenodd')
+
+    // ② 반사광: 아랫입술 가운데 가늘고 긴 빛줄기 + 윗입술 아주 작은 빛
+    ctx.globalCompositeOperation = 'screen'
+    ctx.filter = `blur(${Math.max(1, faceW * 0.005)}px)`
+    const streaks = [
+      { from: pts[14], to: pts[17], at: 0.38, rx: 0.13, ry: 0.022, k: 0.6 }, // 아랫입술
+      { from: pts[13], to: pts[0], at: 0.55, rx: 0.06, ry: 0.014, k: 0.3 }, // 윗입술
     ]
-    for (const s of spots) {
-      const x = (s.p.x + s.q.x) / 2
-      const y = (s.p.y + s.q.y) / 2
-      ctx.fillStyle = `rgba(255, 255, 255, ${f.shine * s.k * Math.min(1, a + 0.3)})`
+    for (const s of streaks) {
+      const x = s.from.x + (s.to.x - s.from.x) * s.at
+      const y = s.from.y + (s.to.y - s.from.y) * s.at
+      ctx.fillStyle = `rgba(255, 255, 255, ${k * s.k})`
       ctx.beginPath()
-      ctx.ellipse(x, y, lipW * s.rx, lipW * s.ry, 0, 0, Math.PI * 2)
+      ctx.ellipse(x, y, lipW * s.rx, lipW * s.ry, ang, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.restore()

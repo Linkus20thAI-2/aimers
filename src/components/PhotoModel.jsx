@@ -53,7 +53,11 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         const xs = m.lipOutline.map((p) => p[0])
         const ys = m.lipOutline.map((p) => p[1])
         const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
-        return { cx: (x0 + x1) / 2, cy: y0 + (y1 - y0) * 0.72, rx: (x1 - x0) * 0.2, ry: (y1 - y0) * 0.12 }
+        const w = x1 - x0, h = y1 - y0
+        return {
+          lower: { cx: (x0 + x1) / 2, cy: y0 + h * 0.7, rx: w * 0.13, ry: h * 0.045 },
+          upper: { cx: (x0 + x1) / 2, cy: y0 + h * 0.24, rx: w * 0.06, ry: h * 0.025 },
+        }
       })(),
     }),
     [m],
@@ -165,8 +169,16 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
               ) : null,
             )}
             {f.shine > 0 && (
-              <g style={{ mixBlendMode: 'screen' }} opacity={f.shine * Math.min(1, a + 0.3)} filter={`url(#k${uid})`} clipPath={`url(#lc${uid})`}>
-                <ellipse cx={shapes.lipShine.cx} cy={shapes.lipShine.cy} rx={shapes.lipShine.rx} ry={shapes.lipShine.ry} fill="#fff" />
+              <g clipPath={`url(#lc${uid})`}>
+                {/* ① 촉촉한 윤기 */}
+                <g style={{ mixBlendMode: 'soft-light' }} opacity={f.shine * Math.min(1, a + 0.3) * 0.55} filter={`url(#l${uid})`}>
+                  <path d={shapes.lip} fill="#fff" />
+                </g>
+                {/* ② 반사광 */}
+                <g style={{ mixBlendMode: 'screen' }} filter={`url(#m${uid})`}>
+                  <ellipse {...shapes.lipShine.lower} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.6} />
+                  <ellipse {...shapes.lipShine.upper} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.3} />
+                </g>
               </g>
             )}
           </g>
