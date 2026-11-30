@@ -403,7 +403,7 @@ export const PHOTO_MODELS = {
 export const LIP_FINISHES = {
   matte: { cover: 0.62, color: 0.55, stain: 0.1, shine: 0, blur: 1.6 },
   satin: { cover: 0.5, color: 0.55, stain: 0.12, shine: 0.14, blur: 1.2 },
-  gloss: { cover: 0.3, color: 0.48, stain: 0.1, shine: 0.38, blur: 1 },
+  gloss: { cover: 0.4, color: 0.6, stain: 0.16, shine: 0.38, blur: 1 },
   tint: { cover: 0.14, color: 0.45, stain: 0.32, shine: 0.12, blur: 1.2 },
   sheer: { cover: 0.12, color: 0.35, stain: 0.12, shine: 0.3, blur: 1 },
 }

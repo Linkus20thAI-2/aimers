@@ -171,13 +171,13 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
             {f.shine > 0 && (
               <g clipPath={`url(#lc${uid})`}>
                 {/* ① 촉촉한 윤기 */}
-                <g style={{ mixBlendMode: 'soft-light' }} opacity={f.shine * Math.min(1, a + 0.3) * 0.55} filter={`url(#l${uid})`}>
-                  <path d={shapes.lip} fill="#fff" />
+                <g style={{ mixBlendMode: 'soft-light' }} opacity={Math.min(1, f.shine * Math.min(1, a + 0.3) * 1.2)} filter={`url(#l${uid})`}>
+                  <path d={shapes.lip} fill={lip.color} />
                 </g>
                 {/* ② 반사광 */}
                 <g style={{ mixBlendMode: 'screen' }} filter={`url(#m${uid})`}>
-                  <ellipse {...shapes.lipShine.lower} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.6} />
-                  <ellipse {...shapes.lipShine.upper} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.3} />
+                  <ellipse {...shapes.lipShine.lower} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.5} />
+                  <ellipse {...shapes.lipShine.upper} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.25} />
                 </g>
               </g>
             )}

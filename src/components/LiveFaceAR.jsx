@@ -151,10 +151,10 @@ function drawLip(ctx, pts, lip, faceW) {
     lipPath(ctx, pts)
     ctx.clip('evenodd')
 
-    // ① 촉촉한 윤기: 입술 전체를 살짝 밝게(질감은 그대로 남도록 soft-light)
+    // ① 촉촉한 윤기: 흰색이 아니라 제품색으로 대비·선명도만 올려요(색이 빠지지 않게)
     ctx.globalCompositeOperation = 'soft-light'
     ctx.filter = `blur(${faceW * 0.006}px)`
-    ctx.fillStyle = `rgba(255, 255, 255, ${k * 0.55})`
+    ctx.fillStyle = hexA(lip.color, Math.min(1, k * 1.2))
     lipPath(ctx, pts)
     ctx.fill('evenodd')
 
@@ -162,8 +162,8 @@ function drawLip(ctx, pts, lip, faceW) {
     ctx.globalCompositeOperation = 'screen'
     ctx.filter = `blur(${Math.max(1, faceW * 0.005)}px)`
     const streaks = [
-      { from: pts[14], to: pts[17], at: 0.38, rx: 0.13, ry: 0.022, k: 0.6 }, // 아랫입술
-      { from: pts[13], to: pts[0], at: 0.55, rx: 0.06, ry: 0.014, k: 0.3 }, // 윗입술
+      { from: pts[14], to: pts[17], at: 0.38, rx: 0.11, ry: 0.018, k: 0.5 }, // 아랫입술
+      { from: pts[13], to: pts[0], at: 0.55, rx: 0.05, ry: 0.012, k: 0.25 }, // 윗입술
     ]
     for (const s of streaks) {
       const x = s.from.x + (s.to.x - s.from.x) * s.at
