@@ -2,11 +2,12 @@ import Icon from '../components/Icon.jsx'
 import { useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
-import { useCamera } from './CameraScreen.jsx'
-import { canTryOn, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
+import LiveFaceAR, { PhotoFaceAR } from '../components/LiveFaceAR.jsx'
+import { FINISH_KEYS, canTryOn, guessFinish, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
 
 export default function TryOnScreen({ t, profile, layers, setLayers, recent, focus, onBack }) {
-  const [mode, setMode] = useState('model') // model | face
+  const [mode, setMode] = useState('model') // model | face | photo
+  const [facePhoto, setFacePhoto] = useState(null) // 불러온 내 사진 (이 화면 안에서만 사용)
   const [selected, setSelected] = useState(focus || layers[layers.length - 1]?.id)
   const [peek, setPeek] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -67,13 +68,18 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
         <button className={mode === 'face' ? 'on' : ''} onClick={() => setMode('face')}>
           {t('myFace')}
         </button>
+        <button className={mode === 'photo' ? 'on' : ''} onClick={() => setMode('photo')}>
+          {t('myPhoto')}
+        </button>
       </div>
 
       <div className="tryon-stage">
         {mode === 'model' ? (
           <PhotoModel gender={gender} face={profile.face} makeup={makeup} onPaint={painting ? onPaint : undefined} />
+        ) : mode === 'face' ? (
+          <LiveFaceAR t={t} makeup={makeup} />
         ) : (
-          <LiveFace t={t} makeup={makeup} />
+          <PhotoFaceAR t={t} makeup={makeup} photo={facePhoto} onPick={setFacePhoto} />
         )}
 
         {painting && <p className="paint-hint">{t('paintHint')}</p>}
@@ -146,6 +152,22 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
                 />
               ))}
             </div>
+            {active.category === 'lip' && (
+              <>
+                <p className="label">{t('finishLabel')}</p>
+                <div className="finish-row">
+                  {FINISH_KEYS.map((k) => (
+                    <button
+                      key={k}
+                      className={'pick' + ((active.finish || guessFinish(active.product)) === k ? ' on' : '')}
+                      onClick={() => update(active.id, { finish: k })}
+                    >
+                      {t('finish.' + k)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <p className="label">
               {t('intensity')} · {active.intensity}%
             </p>
@@ -195,46 +217,6 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
       </div>
     </div>
   )
-}
-
-function LiveFace({ t, makeup }) {
-  const { videoRef, error } = useCamera('user')
-  const { lip, blush, eye, base } = makeup
-  return (
-    <div className="live-face">
-      <video ref={videoRef} playsInline muted className="mirror" />
-      {error && <div className="vf-placeholder vf-error">{t('cameraDenied')}</div>}
-      {/* Approximate placement guide until real face-landmark AR is wired in. */}
-      <div className="face-guide">
-        {base && <span className="ov base" style={{ background: base.color, opacity: base.intensity * 0.45 }} />}
-        {eye && (
-          <>
-            <span className="ov lid l" style={{ background: eye.color, opacity: eye.intensity * 0.5 }} />
-            <span className="ov lid r" style={{ background: eye.color, opacity: eye.intensity * 0.5 }} />
-          </>
-        )}
-        {blush && (
-          <>
-            <span className="ov cheek l" style={cheekStyle(blush, -1)} />
-            <span className="ov cheek r" style={cheekStyle(blush, 1)} />
-          </>
-        )}
-        {lip && <span className="ov lip" style={{ background: lip.color, opacity: lip.intensity * 0.6 }} />}
-      </div>
-      <p className="vf-hint">{t('faceNote')}</p>
-    </div>
-  )
-}
-
-// 라이브 화면용: 사진 px 이동량을 가이드 크기에 맞게 대략 환산
-function cheekStyle(blush, side) {
-  const p = blush.pos || { x: 0, y: 0, size: 100 }
-  const k = p.size / 100
-  return {
-    background: blush.color,
-    opacity: blush.intensity * 0.5,
-    transform: `translate(${side * p.x * 0.25}px, ${p.y * 0.25}px) scale(${k})`,
-  }
 }
 
 const POS_SLIDERS = [

@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef } from 'react'
-import { DEFAULT_FACE, PHOTO_MODELS, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
+import { DEFAULT_FACE, LIP_FINISHES, PHOTO_MODELS, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
 import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
 
 /**
@@ -48,6 +48,17 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
     () => ({
       lip: smoothPath(m.lipOutline),
       eyes: m.eyeShapes.map((e) => ({ open: smoothPath(eyeOpening(e)), shadow: smoothPath(eyeshadowArea(e)) })),
+      // 윤기 하이라이트 자리: 입술 외곽 상자 기준 아랫입술 가운데
+      lipShine: (() => {
+        const xs = m.lipOutline.map((p) => p[0])
+        const ys = m.lipOutline.map((p) => p[1])
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
+        const w = x1 - x0, h = y1 - y0
+        return {
+          lower: { cx: (x0 + x1) / 2, cy: y0 + h * 0.7, rx: w * 0.13, ry: h * 0.045 },
+          upper: { cx: (x0 + x1) / 2, cy: y0 + h * 0.24, rx: w * 0.06, ry: h * 0.025 },
+        }
+      })(),
     }),
     [m],
   )
@@ -85,6 +96,9 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         <filter id={`m${uid}`}>
           <feGaussianBlur stdDeviation="1.5" />
         </filter>
+        <clipPath id={`lc${uid}`}>
+          <path d={shapes.lip} />
+        </clipPath>
         {/* keeps eyeshadow off the eyeball */}
         {shapes.eyes.map((s, i) => (
           <mask key={i} id={`em${uid}${i}`} maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
@@ -136,17 +150,40 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         </g>
       )}
 
-      {lip && (
-        <g className="mk-layer" transform={overlayTransform(lipW)}>
-          {/* blend mode sits on the filtered group so it multiplies with the photo */}
-          <g style={{ mixBlendMode: 'multiply' }} opacity={lip.intensity * 0.8} filter={`url(#l${uid})`}>
-            <path d={shapes.lip} fill={lip.color} />
+      {lip && (() => {
+        const f = LIP_FINISHES[lip.finish] || LIP_FINISHES.satin
+        const a = lip.intensity
+        const blend = [
+          ['normal', f.cover],
+          ['color', f.color],
+          ['multiply', f.stain],
+        ]
+        return (
+          <g className="mk-layer" transform={overlayTransform(lipW)}>
+            {/* blend mode sits on the filtered group so it mixes with the photo */}
+            {blend.map(([mode, k]) =>
+              k ? (
+                <g key={mode} style={{ mixBlendMode: mode }} opacity={Math.min(1, a * k)} filter={`url(#l${uid})`}>
+                  <path d={shapes.lip} fill={lip.color} />
+                </g>
+              ) : null,
+            )}
+            {f.shine > 0 && (
+              <g clipPath={`url(#lc${uid})`}>
+                {/* ① 촉촉한 윤기 */}
+                <g style={{ mixBlendMode: 'soft-light' }} opacity={Math.min(1, f.shine * Math.min(1, a + 0.3) * 1.2)} filter={`url(#l${uid})`}>
+                  <path d={shapes.lip} fill={lip.color} />
+                </g>
+                {/* ② 반사광 */}
+                <g style={{ mixBlendMode: 'screen' }} filter={`url(#m${uid})`}>
+                  <ellipse {...shapes.lipShine.lower} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.5} />
+                  <ellipse {...shapes.lipShine.upper} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.25} />
+                </g>
+              </g>
+            )}
           </g>
-          <g opacity={lip.intensity * 0.18} filter={`url(#l${uid})`}>
-            <path d={shapes.lip} fill={lip.color} />
-          </g>
-        </g>
-      )}
+        )
+      })()}
 
       {hl.map((w, i) => (
         <ellipse

@@ -12,7 +12,7 @@ export default function Logo({ size = 40, dark = false }) {
         <path d="M24 50 H18 a4 4 0 0 1 -4 -4 V40" />
         <rect x="24" y="22" width="16" height="20" rx="4" />
       </g>
-      <rect x="32" y="24" width="6" height="16" rx="1.5" fill="#2D4BD8" />
+      <rect x="32" y="24" width="6" height="16" rx="1.5" fill="#15825A" />
     </svg>
   )
 }

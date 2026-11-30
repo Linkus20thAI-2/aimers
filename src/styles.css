@@ -1,13 +1,13 @@
 :root {
   /* Beautester design system (Figma: 디자인 재료) — 무채색 + 포인트 1색 */
-  --sky: #2D4BD8;      /* accent */
-  --sky-600: #2440B8;
-  --sky-50: #F1F3FC;
-  --sky-100: #E3E8FA;
-  --lime: #2D4BD8;     /* 포인트 색은 하나만: 예전 연두 자리도 accent */
-  --lime-600: #2D4BD8;
-  --lime-50: #F1F3FC;
-  --lime-100: #E3E8FA;
+  --sky: #15825A;      /* accent (대표색) */
+  --sky-600: #0F6847;  /* 진한색 */
+  --sky-50: #E8F5EF;   /* 연한 배경 */
+  --sky-100: #D2EBDF;
+  --lime: #15825A;     /* 포인트 색은 하나만: 예전 연두 자리도 accent */
+  --lime-600: #0F6847;
+  --lime-50: #E8F5EF;
+  --lime-100: #D2EBDF;
   --ink: #1C1B1A;
   --ink-2: #3A3836;
   --muted: #6B6762;
@@ -295,7 +295,7 @@ input { font: inherit; }
 .live-face { position: absolute; inset: 0; background: var(--ink); }
 .face-guide {
   position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
-  width: 52%; aspect-ratio: 0.78; border-radius: 50%; border: 2px dashed rgba(45, 75, 216, 0.85);
+  width: 52%; aspect-ratio: 0.78; border-radius: 50%; border: 2px dashed rgba(21, 130, 90, 0.85);
 }
 .ov { position: absolute; mix-blend-mode: multiply; filter: blur(6px); border-radius: 50%; }
 .ov.lip { width: 32%; height: 9%; left: 34%; top: 72%; }
@@ -455,3 +455,56 @@ input { font: inherit; }
 .pos-row { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; color: var(--muted); }
 .label.no-mb { margin: 0; }
 .ov.cheek { transition: transform 0.08s; }
+
+.viewfinder video { transform-origin: center; transition: transform 0.15s; }
+.zoom-chips {
+  position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(28, 27, 26, 0.55); backdrop-filter: blur(6px);
+}
+.zoom-chips button { min-width: 38px; height: 30px; border-radius: 999px; color: #fff; font-size: 12.5px; font-weight: 700; }
+.zoom-chips button.on { background: #fff; color: var(--ink); }
+
+/* ---------- 전체화면 카메라 ---------- */
+.cam-area { display: flex; flex-direction: column; gap: 16px; }
+.vf-full-btn {
+  position: absolute; top: 12px; right: 12px; z-index: 3; width: 38px; height: 38px; border-radius: 12px;
+  display: grid; place-items: center; color: #fff; background: rgba(28, 27, 26, 0.55); backdrop-filter: blur(6px);
+}
+.cam-area.full { position: absolute; inset: 0; z-index: 40; gap: 0; background: #000; }
+.cam-area.full .viewfinder { flex: 1; min-height: 0; border-radius: 0; }
+.cam-area.full .vf-full-btn { top: 54px; }
+.cam-area.full .vf-frame { width: 78%; }
+.cam-area.full .zoom-chips { bottom: 190px; }
+.cam-area.full .vf-hint { bottom: 140px; }
+.cam-area.full .shutter-row { position: absolute; left: 0; right: 0; bottom: 28px; }
+.cam-area.full .side-btn { color: #fff; }
+.cam-area.full .side-icon { color: var(--ink); }
+
+/* ---------- 내 얼굴 실시간 AR ---------- */
+.live-face .ar-source { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.live-face .ar-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vf-hint.warn { background: rgba(183, 121, 31, 0.85); }
+
+.finish-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.finish-row .pick { padding: 6px 12px; font-size: 12.5px; }
+
+/* ---------- 내 사진에 메이크업 ---------- */
+.segmented:has(> button:nth-child(3)) { grid-template-columns: 1fr 1fr 1fr; }
+.photo-face { background: var(--pressed); }
+.photo-pick {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 24px; text-align: center; color: var(--ink-2);
+}
+.photo-pick .small { color: var(--muted); line-height: 1.5; max-width: 260px; }
+.photo-change {
+  position: absolute; top: 12px; right: 12px; padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  color: #fff; background: rgba(28, 27, 26, 0.6); backdrop-filter: blur(6px);
+}
+
+/* ---------- 성분 정보 없음 · 퍼스널 컬러 추천 ---------- */
+.ing-check.unknown { background: var(--pressed); color: var(--muted); }
+.shade-dot.reco { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--sky); }
+.reco-line { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--sky-600); }
+.reco-line.none { color: var(--muted); font-weight: 500; }
+
+

@@ -223,8 +223,8 @@ const KEYWORDS = [
   [/(섀도|shadow|eye|아이)/, 'eye'],
 ]
 
-/** Shrink a photo before upload (longest side ≤ 768px) to keep requests small and cheap. */
-function shrinkImage(dataUrl, max = 768) {
+/** Shrink a photo before upload (longest side ≤ 1536px): small enough to send, big enough to read small label text. */
+function shrinkImage(dataUrl, max = 1536) {
   return new Promise((resolve) => {
     const img = new Image()
     img.onload = () => {
@@ -267,9 +267,10 @@ async function identifyImage(dataUrl) {
     name: data.name,
     brand: data.brand,
     category: data.category,
+    finish: data.finish || null,
     inOliveYoung: false,
     shades: data.shades,
-    ingredients: [],
+    ingredients: Array.isArray(data.ingredients) ? data.ingredients : [], // 사진에 전성분이 찍혔을 때만 채워짐
   }
 }
 
@@ -302,8 +303,18 @@ export async function identifyProduct(query) {
   }
 }
 
+// 시연용 제품의 올리브영 상품번호(goodsNo). 올리브영은 공개 API가 없어서 상세페이지 번호를 자동으로 알 수 없어요.
+// 상품 페이지 주소의 goodsNo=A000000XXXXXX 값을 '브랜드 제품명' 키로 넣으면 검색 대신 그 상세페이지로 바로 열려요.
+const OY_GOODS = {
+  '롬앤 글래스팅 컬러 글로스': 'A000000197231', // 12 크림 쉘 포함된 본품 페이지 (12/1 확인)
+}
+const oyKey = (p) => `${p.brand || ''} ${p.name || ''}`.replace(/\s+/g, ' ').trim()
+
 export function oliveYoungUrl(p) {
-  return 'https://www.oliveyoung.co.kr/store/search/getSearchMain.do?query=' + encodeURIComponent(p.name)
+  const goodsNo = p.oyGoodsNo || OY_GOODS[oyKey(p)]
+  if (goodsNo) return 'https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=' + encodeURIComponent(goodsNo)
+  // 번호가 없으면 브랜드 + 제품명으로 검색 (제품명만 넣을 때보다 첫 결과가 정확해요)
+  return 'https://www.oliveyoung.co.kr/store/search/getSearchMain.do?query=' + encodeURIComponent(oyKey(p))
 }
 export function webUrl(p) {
   return 'https://www.google.com/search?q=' + encodeURIComponent(`${p.brand} ${p.name} 상세페이지`.trim())
@@ -381,6 +392,72 @@ export const PHOTO_MODELS = {
 
 // ---- Makeup layers ---------------------------------------------------------
 // A layer = one product applied on the face. One layer per category.
+/**
+ * 립 제형별로 입술에 올라가는 방식. 사진 모델과 내 얼굴(AR)이 같은 값을 써요.
+ *   cover: 원래 입술색을 덮는 정도(제품색을 그대로 얹음) — 누드처럼 입술보다 밝은 색은 이게 있어야 밝아져요
+ *   color: (사용 안 함) 색만 바꾸기 — 채도 낮은 누드색에서 입술이 회색으로 죽어 보여서 0
+ *   stain: 입술에 물드는 정도(곱하기) — 틴트처럼 투명하게 물든 느낌
+ *   shine: 윤기 하이라이트 세기
+ *   blur:  경계 번짐(매트·벨벳은 조금 더 보송하게)
+ */
+export const LIP_FINISHES = {
+  matte: { cover: 0.55, color: 0, stain: 0.35, shine: 0, blur: 1.6 },
+  satin: { cover: 0.45, color: 0, stain: 0.4, shine: 0.14, blur: 1.2 },
+  gloss: { cover: 0.38, color: 0, stain: 0.42, shine: 0.38, blur: 1 },
+  tint: { cover: 0.15, color: 0, stain: 0.6, shine: 0.12, blur: 1.2 },
+  sheer: { cover: 0.18, color: 0, stain: 0.38, shine: 0.3, blur: 1 },
+}
+export const FINISH_KEYS = Object.keys(LIP_FINISHES)
+
+/** 제품 이름에서 제형 추측 (AI가 못 줬을 때) */
+export function guessFinish(product) {
+  if (product.finish && LIP_FINISHES[product.finish]) return product.finish
+  const n = `${product.name || ''}`.toLowerCase()
+  if (/(글로스|gloss|글래스|glass|shine|샤인)/.test(n)) return 'gloss'
+  if (/(틴트|tint|워터|water|stain)/.test(n)) return 'tint'
+  if (/(매트|matte|벨벳|velvet|블러|blur|파우더|powder)/.test(n)) return 'matte'
+  if (/(밤|balm|sheer|플럼퍼|plump)/.test(n)) return 'sheer'
+  return 'satin'
+}
+
+// ---- 퍼스널 컬러 → 색 추천 (간단 규칙) ----------------------------------------
+// 웜/쿨: 색상각이 주황·코랄·브라운 쪽이면 웜, 핑크·베리·모브·퍼플 쪽이면 쿨.
+// 밝기: 봄·여름은 밝고 부드러운 색, 가을·겨울은 깊은 색.
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16)
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+  const max = Math.max(r, g, b), min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return { h: 0, s: 0, l }
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h: h * 60, s, l }
+}
+const PC = {
+  spring: { warm: true, light: true },
+  summer: { warm: false, light: true },
+  autumn: { warm: true, light: false },
+  winter: { warm: false, light: false },
+}
+export function shadeTone(hex) {
+  const { h, s, l } = hexToHsl(hex)
+  const warm = (h >= 0 && h < 45) || (h >= 345 && s < 0.45) // 주황·코랄·누드·브라운
+  return { warm, light: l >= 0.58 }
+}
+const RECO_CATEGORIES = ['lip', 'blush', 'eye']
+/** 퍼스널 컬러에 맞는 호수 이름 목록. 맞는 게 없으면 빈 목록. */
+export function recommendShades(product, personalColor) {
+  const want = PC[personalColor]
+  if (!want || !RECO_CATEGORIES.includes(product.category)) return []
+  const scored = product.shades.map((s) => {
+    const tone = shadeTone(s.color)
+    return { name: s.name, score: (tone.warm === want.warm ? 2 : 0) + (tone.light === want.light ? 1 : 0) }
+  })
+  const best = Math.max(...scored.map((x) => x.score))
+  return best >= 2 ? scored.filter((x) => x.score === best).map((x) => x.name) : []
+}
+
 export function makeLayer(product, shadeIdx = 0) {
   return {
     id: product.category,
@@ -391,6 +468,7 @@ export function makeLayer(product, shadeIdx = 0) {
     visible: true,
     pos: { x: 0, y: 0, size: 100 }, // blush only: outward(+)/inward(-), down(+)/up(-) in photo px, size %
     strokes: [], // concealer only: [{ size, pts: [[x, y], ...] }] in photo pixels
+    finish: product.category === 'lip' ? guessFinish(product) : null, // lip only: matte | satin | gloss | tint | sheer
   }
 }
 export function upsertLayer(layers, layer) {
@@ -412,6 +490,7 @@ export function layersToMakeup(layers) {
     if (mode === 'base') m.base = v
     else if (mode === 'paint') m.concealer = { ...v, strokes: l.strokes || [] }
     else if (l.category === 'blush') m.blush = { ...v, pos: l.pos || { x: 0, y: 0, size: 100 } }
+    else if (l.category === 'lip') m.lip = { ...v, finish: l.finish || guessFinish(l.product) }
     else m[l.category] = v
   }
   return m
