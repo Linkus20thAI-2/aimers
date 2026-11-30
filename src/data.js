@@ -395,17 +395,17 @@ export const PHOTO_MODELS = {
 /**
  * 립 제형별로 입술에 올라가는 방식. 사진 모델과 내 얼굴(AR)이 같은 값을 써요.
  *   cover: 원래 입술색을 덮는 정도(제품색을 그대로 얹음) — 누드처럼 입술보다 밝은 색은 이게 있어야 밝아져요
- *   color: 입술 결(주름·명암)은 두고 색만 바꾸는 정도
+ *   color: (사용 안 함) 색만 바꾸기 — 채도 낮은 누드색에서 입술이 회색으로 죽어 보여서 0
  *   stain: 입술에 물드는 정도(곱하기) — 틴트처럼 투명하게 물든 느낌
  *   shine: 윤기 하이라이트 세기
  *   blur:  경계 번짐(매트·벨벳은 조금 더 보송하게)
  */
 export const LIP_FINISHES = {
-  matte: { cover: 0.62, color: 0.55, stain: 0.1, shine: 0, blur: 1.6 },
-  satin: { cover: 0.5, color: 0.55, stain: 0.12, shine: 0.14, blur: 1.2 },
-  gloss: { cover: 0.4, color: 0.6, stain: 0.16, shine: 0.38, blur: 1 },
-  tint: { cover: 0.14, color: 0.45, stain: 0.32, shine: 0.12, blur: 1.2 },
-  sheer: { cover: 0.12, color: 0.35, stain: 0.12, shine: 0.3, blur: 1 },
+  matte: { cover: 0.55, color: 0, stain: 0.35, shine: 0, blur: 1.6 },
+  satin: { cover: 0.45, color: 0, stain: 0.4, shine: 0.14, blur: 1.2 },
+  gloss: { cover: 0.38, color: 0, stain: 0.42, shine: 0.38, blur: 1 },
+  tint: { cover: 0.15, color: 0, stain: 0.6, shine: 0.12, blur: 1.2 },
+  sheer: { cover: 0.18, color: 0, stain: 0.38, shine: 0.3, blur: 1 },
 }
 export const FINISH_KEYS = Object.keys(LIP_FINISHES)
 
