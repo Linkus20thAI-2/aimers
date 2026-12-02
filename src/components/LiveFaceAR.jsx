@@ -1,7 +1,7 @@
 // 내 얼굴 실시간 AR — MediaPipe Face Landmarker(브라우저 안에서만 동작, 얼굴 영상은 서버로 보내지 않음)
 // 전면 카메라 영상 위에 립 · 블러셔 · 아이섀도 · 베이스를 얼굴 점(478개)에 맞춰 매 프레임 그려요.
 import { useEffect, useRef, useState } from 'react'
-import { paintLips } from '../lipPaint.js'
+import { LIP_FINISHES } from '../data.js'
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm'
 const MODEL_URL =
@@ -115,7 +115,7 @@ function drawMakeup(ctx, pts, makeup, faceW) {
     })
   }
 
-  if (lip) drawLip(ctx, pts, lip)
+  if (lip) drawLip(ctx, pts, lip, faceW)
 
   ctx.restore()
 }
@@ -127,14 +127,114 @@ function lipPath(ctx, pts) {
 }
 
 /** 제형에 따라: 덮기(source-over) → 색만 바꾸기(color) → 물들기(multiply) → 윤기(screen) */
-/** 립: 캔버스 좌표(거울 모드 포함)로 바꿔서 픽셀 방식으로 칠해요 */
-function drawLip(ctx, pts, lip) {
-  const m = ctx.getTransform()
-  const map = (i) => {
-    const q = m.transformPoint(new DOMPoint(pts[i].x, pts[i].y))
-    return { x: q.x, y: q.y }
+function drawLipLayers(ctx, pts, lip, faceW) {
+  const f = LIP_FINISHES[lip.finish] || LIP_FINISHES.satin
+  const a = lip.intensity
+  ctx.filter = `blur(${Math.max(0.8, faceW * 0.0035 * f.blur)}px)`
+  const layers = [
+    ['source-over', f.cover],
+    ['color', f.color],
+    ['multiply', f.stain],
+  ]
+  for (const [op, k] of layers) {
+    if (!k) continue
+    ctx.globalCompositeOperation = op
+    ctx.fillStyle = hexA(lip.color, Math.min(1, a * k))
+    lipPath(ctx, pts)
+    ctx.fill('evenodd')
   }
-  paintLips(ctx, LIPS_OUTER.map(map), LIPS_INNER.map(map), lip)
+  if (f.shine) {
+    const k = f.shine * Math.min(1, a + 0.3)
+    const lipW = Math.hypot(pts[291].x - pts[61].x, pts[291].y - pts[61].y)
+    const ang = Math.atan2(pts[291].y - pts[61].y, pts[291].x - pts[61].x) // 얼굴 기울기 따라가기
+    ctx.save()
+    lipPath(ctx, pts)
+    ctx.clip('evenodd')
+
+    // ① 촉촉한 윤기: 흰색이 아니라 제품색으로 대비·선명도만 올려요(색이 빠지지 않게)
+    ctx.globalCompositeOperation = 'soft-light'
+    ctx.filter = `blur(${faceW * 0.006}px)`
+    ctx.fillStyle = hexA(lip.color, Math.min(1, k * 1.2))
+    lipPath(ctx, pts)
+    ctx.fill('evenodd')
+
+    // ② 반사광: 아랫입술 가운데 가늘고 긴 빛줄기 + 윗입술 아주 작은 빛
+    ctx.globalCompositeOperation = 'screen'
+    ctx.filter = `blur(${Math.max(1, faceW * 0.005)}px)`
+    const streaks = [
+      { from: pts[14], to: pts[17], at: 0.38, rx: 0.11, ry: 0.018, k: 0.5 }, // 아랫입술
+      { from: pts[13], to: pts[0], at: 0.55, rx: 0.05, ry: 0.012, k: 0.25 }, // 윗입술
+    ]
+    for (const s of streaks) {
+      const x = s.from.x + (s.to.x - s.from.x) * s.at
+      const y = s.from.y + (s.to.y - s.from.y) * s.at
+      ctx.fillStyle = `rgba(255, 255, 255, ${k * s.k})`
+      ctx.beginPath()
+      ctx.ellipse(x, y, lipW * s.rx, lipW * s.ry, ang, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+}
+
+
+/**
+ * 립: 원래 화면을 복사한 판 위에 색을 섞어 칠한 다음,
+ * 흐린 입술 모양 마스크로 가운데는 진하게 · 가장자리로 갈수록 투명하게 원래 화면에 얹어요.
+ */
+function drawLip(ctx, pts, lip, faceW) {
+  const cv = ctx.canvas
+  const W = cv.width
+  const H = cv.height
+  const off = cv.__lipLayer || (cv.__lipLayer = document.createElement('canvas'))
+  if (off.width !== W || off.height !== H) {
+    off.width = W
+    off.height = H
+  }
+  const o = off.getContext('2d')
+  const tf = ctx.getTransform()
+
+  // 입술 둘레 영역(캔버스 픽셀 기준)만 다뤄요
+  const dev = LIPS_OUTER.map((i) => tf.transformPoint(new DOMPoint(pts[i].x, pts[i].y)))
+  const lipH = Math.hypot(pts[17].x - pts[0].x, pts[17].y - pts[0].y) * Math.hypot(tf.a, tf.b)
+  const pad = Math.ceil(lipH * 0.8 + 8)
+  const x0 = Math.max(0, Math.floor(Math.min(...dev.map((p) => p.x))) - pad)
+  const y0 = Math.max(0, Math.floor(Math.min(...dev.map((p) => p.y))) - pad)
+  const x1 = Math.min(W, Math.ceil(Math.max(...dev.map((p) => p.x))) + pad)
+  const y1 = Math.min(H, Math.ceil(Math.max(...dev.map((p) => p.y))) + pad)
+  const w = x1 - x0
+  const h = y1 - y0
+  if (w <= 0 || h <= 0) return
+
+  // 1) 원래 화면 복사 → 그 위에 색 섞기
+  o.setTransform(1, 0, 0, 1, 0, 0)
+  o.globalCompositeOperation = 'copy'
+  o.filter = 'none'
+  o.globalAlpha = 1
+  o.drawImage(cv, x0, y0, w, h, x0, y0, w, h)
+  o.globalCompositeOperation = 'source-over'
+  o.setTransform(tf)
+  drawLipLayers(o, pts, lip, faceW)
+
+  // 2) 그라데이션 마스크: 입술 모양을 크게 흐려서 가장자리로 갈수록 투명
+  o.setTransform(tf)
+  o.globalCompositeOperation = 'destination-in'
+  o.globalAlpha = 1
+  o.filter = `blur(${Math.max(1.5, lipH * 0.14)}px)`
+  o.fillStyle = '#fff'
+  lipPath(o, pts)
+  o.fill('evenodd')
+  o.filter = 'none'
+  o.globalCompositeOperation = 'source-over'
+
+  // 3) 원래 화면에 얹기
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.filter = 'none'
+  ctx.globalAlpha = 1
+  ctx.drawImage(off, x0, y0, w, h, x0, y0, w, h)
+  ctx.restore()
 }
 
 export default function LiveFaceAR({ t, makeup }) {
