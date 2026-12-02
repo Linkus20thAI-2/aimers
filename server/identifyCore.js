@@ -22,6 +22,15 @@ Rules:
 - Give 1-3 shades. Reply {"found":false} only when you cannot read a product name or brand and no cosmetic product is visible.
 Use category "skincare" for toner, serum, essence, ampoule, lotion, cream, sunscreen, cleanser and similar care products, and reply "shades":[] for them.`
 
+// 글자 검색일 때 추가 규칙: 사진이 없으니 브랜드·제품·호수를 글자에서 읽고, 제품 지식으로 채워요
+const TEXT_RULES = `
+This time there is no photo: the user typed a product name (Korean or English, maybe with a brand and a shade like "#MONO PINK").
+- Identify the real product from the text. Write brand and name exactly the way Olive Young Korea lists them, so a search finds it: brand in its official spelling (e.g. "3CE" not "쓰리씨이", "롬앤", "클리오"), product name in Korean (e.g. "무드 레시피 페이스 블러쉬").
+- If a shade is typed, the first shade must be that shade with that name, and its color is how it looks when applied.
+- Add 1-2 other popular shades of the same product only if you are confident.
+- ingredients: [] (never guess).
+- Reply {"found":false} only if the text is not a cosmetic product at all.`
+
 function fail(status, error) {
   return { status, body: { error } }
 }
@@ -66,11 +75,15 @@ export async function identify({ method, body, headers, ip, env }) {
   if (env.DEMO_ACCESS_CODE && String(headers['x-demo-code'] || '').trim() !== env.DEMO_ACCESS_CODE.trim()) return fail(401, 'unauthorized')
   if (!env.OPENAI_API_KEY) return fail(503, 'not_configured')
 
+  // 사진(image) 또는 제품명 글자(text) 중 하나로 찾아요
+  const text = body && typeof body.text === 'string' ? body.text.trim().slice(0, 120) : ''
   const image = body && body.image
-  if (typeof image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(image)) return fail(400, 'bad_image')
-  if (image.length > MAX_IMAGE_CHARS) return fail(413, 'image_too_large')
+  if (!text) {
+    if (typeof image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(image)) return fail(400, 'bad_image')
+    if (image.length > MAX_IMAGE_CHARS) return fail(413, 'image_too_large')
+  }
 
-  const key = createHash('sha256').update(image).digest('hex')
+  const key = createHash('sha256').update(text ? 'text:' + text.toLowerCase() : image).digest('hex')
   if (cache.has(key)) return { status: 200, body: cache.get(key) }
   if (rateLimited(ip || 'unknown')) return fail(429, 'too_many_requests')
 
@@ -82,10 +95,15 @@ export async function identify({ method, body, headers, ip, env }) {
         model: env.OPENAI_MODEL || 'gpt-4o-mini',
         response_format: { type: 'json_object' },
         max_completion_tokens: 400,
-        messages: [
-          { role: 'system', content: PROMPT },
-          { role: 'user', content: [{ type: 'image_url', image_url: { url: image, detail: 'high' } }] },
-        ],
+        messages: text
+          ? [
+              { role: 'system', content: PROMPT + TEXT_RULES },
+              { role: 'user', content: 'Product name typed by the user: ' + JSON.stringify(text) },
+            ]
+          : [
+              { role: 'system', content: PROMPT },
+              { role: 'user', content: [{ type: 'image_url', image_url: { url: image, detail: 'high' } }] },
+            ],
       }),
       signal: AbortSignal.timeout(25_000),
     })

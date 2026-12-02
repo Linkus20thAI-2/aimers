@@ -212,16 +212,6 @@ export const CATALOG = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const KEYWORDS = [
-  [/(파데|파운데이션|foundation)/, 'foundation'],
-  [/(쿠션|cushion)/, 'cushion'],
-  [/(컨실러|concealer)/, 'concealer'],
-  [/(라이너|liner)/, 'eyeliner'],
-  [/(마스카라|mascara)/, 'mascara'],
-  [/(립|lip|틴트|tint)/, 'lip'],
-  [/(블러|blush|치크|cheek)/, 'blush'],
-  [/(섀도|shadow|eye|아이)/, 'eye'],
-]
 
 /** Shrink a photo before upload (longest side ≤ 1536px): small enough to send, big enough to read small label text. */
 function shrinkImage(dataUrl, max = 1536) {
@@ -247,6 +237,15 @@ function shrinkImage(dataUrl, max = 1536) {
 async function identifyImage(dataUrl) {
   const image = await shrinkImage(dataUrl)
   if (!image) return null
+  return askServer({ image })
+}
+
+/** 제품명 글자로 찾기 — 서버 AI에 물어봐요 */
+async function identifyText(text) {
+  return askServer({ text })
+}
+
+async function askServer(payload) {
   const headers = { 'Content-Type': 'application/json' }
   let code = null
   try {
@@ -255,7 +254,7 @@ async function identifyImage(dataUrl) {
     // storage blocked
   }
   if (code) headers['x-demo-code'] = code
-  const res = await fetch('/api/identify', { method: 'POST', headers, body: JSON.stringify({ image }) })
+  const res = await fetch('/api/identify', { method: 'POST', headers, body: JSON.stringify(payload) })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || 'request_failed')
   if (!data.found) return null
@@ -281,26 +280,17 @@ async function identifyImage(dataUrl) {
  */
 export async function identifyProduct(query) {
   if (query && typeof query === 'object' && query.image) return identifyImage(query.image)
-  await sleep(1100)
-  const q = String(query || '').trim().toLowerCase()
+  const raw = String(query || '').trim()
+  const q = raw.toLowerCase()
   if (!q) return null
-  const byKeyword = KEYWORDS.find(([re]) => re.test(q))
-  const hit =
-    CATALOG.find((p) => p.barcode === q || p.id === q) ||
-    CATALOG.find((p) => p.name.toLowerCase().includes(q)) ||
-    (byKeyword && CATALOG.find((p) => p.category === byKeyword[1])) ||
-    null
-  if (hit) return hit
-  // Unknown item: still return something linkable to a web search.
-  return {
-    id: 'web-' + q,
-    name: String(query),
-    brand: '',
-    category: 'lip',
-    inOliveYoung: false,
-    shades: [{ name: 'Default', color: '#d0607a' }],
-    ingredients: [],
+  // 데모 버튼·데모 바코드는 샘플 제품 그대로
+  const demo = CATALOG.find((p) => p.barcode === q || p.id === q) || CATALOG.find((p) => p.name.toLowerCase() === q)
+  if (demo) {
+    await sleep(600)
+    return demo
   }
+  // 그 밖의 제품명은 AI가 실제 제품을 찾아요(예전처럼 '블러셔' 글자만 보고 샘플을 보여 주지 않아요)
+  return identifyText(raw)
 }
 
 // 시연용 제품의 올리브영 상품번호(goodsNo). 올리브영은 공개 API가 없어서 상세페이지 번호를 자동으로 알 수 없어요.

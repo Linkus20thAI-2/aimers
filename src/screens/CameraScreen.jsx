@@ -110,7 +110,7 @@ export default function CameraScreen({ t, lang, profile, product, onFound, onRes
       try {
         const p = await identifyProduct(q)
         if (p) onFound(p)
-        else setMsg(t('aiNotFound'))
+        else setMsg(t(typeof q === 'string' ? 'aiNotFoundText' : 'aiNotFound'))
       } catch (e) {
         setMsg(t(AI_ERROR_KEYS[e?.message] || 'aiError'))
         if (e?.message === 'unauthorized') setNeedCode(true)
