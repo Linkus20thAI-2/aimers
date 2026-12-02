@@ -1,7 +1,7 @@
 // 내 얼굴 실시간 AR — MediaPipe Face Landmarker(브라우저 안에서만 동작, 얼굴 영상은 서버로 보내지 않음)
 // 전면 카메라 영상 위에 립 · 블러셔 · 아이섀도 · 베이스를 얼굴 점(478개)에 맞춰 매 프레임 그려요.
 import { useEffect, useRef, useState } from 'react'
-import { LIP_FINISHES } from '../data.js'
+import { paintLips } from '../lipPaint.js'
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm'
 const MODEL_URL =
@@ -115,7 +115,7 @@ function drawMakeup(ctx, pts, makeup, faceW) {
     })
   }
 
-  if (lip) drawLip(ctx, pts, lip, faceW)
+  if (lip) drawLip(ctx, pts, lip)
 
   ctx.restore()
 }
@@ -127,54 +127,14 @@ function lipPath(ctx, pts) {
 }
 
 /** 제형에 따라: 덮기(source-over) → 색만 바꾸기(color) → 물들기(multiply) → 윤기(screen) */
-function drawLip(ctx, pts, lip, faceW) {
-  const f = LIP_FINISHES[lip.finish] || LIP_FINISHES.satin
-  const a = lip.intensity
-  ctx.filter = `blur(${Math.max(0.8, faceW * 0.0035 * f.blur)}px)`
-  const layers = [
-    ['source-over', f.cover],
-    ['color', f.color],
-    ['multiply', f.stain],
-  ]
-  for (const [op, k] of layers) {
-    if (!k) continue
-    ctx.globalCompositeOperation = op
-    ctx.fillStyle = hexA(lip.color, Math.min(1, a * k))
-    lipPath(ctx, pts)
-    ctx.fill('evenodd')
+/** 립: 캔버스 좌표(거울 모드 포함)로 바꿔서 픽셀 방식으로 칠해요 */
+function drawLip(ctx, pts, lip) {
+  const m = ctx.getTransform()
+  const map = (i) => {
+    const q = m.transformPoint(new DOMPoint(pts[i].x, pts[i].y))
+    return { x: q.x, y: q.y }
   }
-  if (f.shine) {
-    const k = f.shine * Math.min(1, a + 0.3)
-    const lipW = Math.hypot(pts[291].x - pts[61].x, pts[291].y - pts[61].y)
-    const ang = Math.atan2(pts[291].y - pts[61].y, pts[291].x - pts[61].x) // 얼굴 기울기 따라가기
-    ctx.save()
-    lipPath(ctx, pts)
-    ctx.clip('evenodd')
-
-    // ① 촉촉한 윤기: 흰색이 아니라 제품색으로 대비·선명도만 올려요(색이 빠지지 않게)
-    ctx.globalCompositeOperation = 'soft-light'
-    ctx.filter = `blur(${faceW * 0.006}px)`
-    ctx.fillStyle = hexA(lip.color, Math.min(1, k * 1.2))
-    lipPath(ctx, pts)
-    ctx.fill('evenodd')
-
-    // ② 반사광: 아랫입술 가운데 가늘고 긴 빛줄기 + 윗입술 아주 작은 빛
-    ctx.globalCompositeOperation = 'screen'
-    ctx.filter = `blur(${Math.max(1, faceW * 0.005)}px)`
-    const streaks = [
-      { from: pts[14], to: pts[17], at: 0.38, rx: 0.11, ry: 0.018, k: 0.5 }, // 아랫입술
-      { from: pts[13], to: pts[0], at: 0.55, rx: 0.05, ry: 0.012, k: 0.25 }, // 윗입술
-    ]
-    for (const s of streaks) {
-      const x = s.from.x + (s.to.x - s.from.x) * s.at
-      const y = s.from.y + (s.to.y - s.from.y) * s.at
-      ctx.fillStyle = `rgba(255, 255, 255, ${k * s.k})`
-      ctx.beginPath()
-      ctx.ellipse(x, y, lipW * s.rx, lipW * s.ry, ang, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.restore()
-  }
+  paintLips(ctx, LIPS_OUTER.map(map), LIPS_INNER.map(map), lip)
 }
 
 export default function LiveFaceAR({ t, makeup }) {

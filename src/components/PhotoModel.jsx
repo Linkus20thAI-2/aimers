@@ -1,5 +1,6 @@
-import { useId, useMemo, useRef } from 'react'
-import { DEFAULT_FACE, LIP_FINISHES, PHOTO_MODELS, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { DEFAULT_FACE, PHOTO_MODELS, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
+import { paintLips } from '../lipPaint.js'
 import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
 
 /**
@@ -68,6 +69,7 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
   const eyeW = warps.slice(0, 2)
   const lipW = warps[warps.length - 1]
   // Outline of the detected feature currently being edited.
+  const lipImg = useLipImage(href, m, lipW, lip)
   const hl = { eyes: warps.slice(0, 2), brows: warps.slice(2, 4), nose: [warps[4]], lips: [lipW] }[highlight] || []
 
   return (
@@ -150,40 +152,7 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         </g>
       )}
 
-      {lip && (() => {
-        const f = LIP_FINISHES[lip.finish] || LIP_FINISHES.satin
-        const a = lip.intensity
-        const blend = [
-          ['normal', f.cover],
-          ['color', f.color],
-          ['multiply', f.stain],
-        ]
-        return (
-          <g className="mk-layer" transform={overlayTransform(lipW)}>
-            {/* blend mode sits on the filtered group so it mixes with the photo */}
-            {blend.map(([mode, k]) =>
-              k ? (
-                <g key={mode} style={{ mixBlendMode: mode }} opacity={Math.min(1, a * k)} filter={`url(#l${uid})`}>
-                  <path d={shapes.lip} fill={lip.color} />
-                </g>
-              ) : null,
-            )}
-            {f.shine > 0 && (
-              <g clipPath={`url(#lc${uid})`}>
-                {/* ① 촉촉한 윤기 */}
-                <g style={{ mixBlendMode: 'soft-light' }} opacity={Math.min(1, f.shine * Math.min(1, a + 0.3) * 1.2)} filter={`url(#l${uid})`}>
-                  <path d={shapes.lip} fill={lip.color} />
-                </g>
-                {/* ② 반사광 */}
-                <g style={{ mixBlendMode: 'screen' }} filter={`url(#m${uid})`}>
-                  <ellipse {...shapes.lipShine.lower} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.5} />
-                  <ellipse {...shapes.lipShine.upper} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.25} />
-                </g>
-              </g>
-            )}
-          </g>
-        )
-      })()}
+      {lipImg && <image href={lipImg.url} x={lipImg.x} y={lipImg.y} width={lipImg.w} height={lipImg.h} />}
 
       {hl.map((w, i) => (
         <ellipse
@@ -197,4 +166,66 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
       ))}
     </svg>
   )
+}
+
+
+// ---- 립(사진 모델): 사진 픽셀에 직접 칠한 입술 조각 이미지를 만들어 얹어요 ----
+const imgCache = new Map()
+function loadImg(src) {
+  if (!imgCache.has(src)) {
+    imgCache.set(
+      src,
+      new Promise((resolve, reject) => {
+        const im = new Image()
+        im.onload = () => resolve(im)
+        im.onerror = reject
+        im.src = src
+      }),
+    )
+  }
+  return imgCache.get(src)
+}
+
+function useLipImage(href, m, lipW, lip) {
+  const [out, setOut] = useState(null)
+  const key = lip ? [href, lip.color, lip.intensity, lip.finish, lipW.ox, lipW.oy, lipW.sx, lipW.sy].join('|') : ''
+  useEffect(() => {
+    if (!lip) {
+      setOut(null)
+      return
+    }
+    let alive = true
+    loadImg(href)
+      .then((im) => {
+        if (!alive) return
+        const size = 1254
+        const cv = document.createElement('canvas')
+        cv.width = cv.height = size
+        const ctx = cv.getContext('2d', { willReadFrequently: true })
+        ctx.drawImage(im, 0, 0, size, size)
+        // 얼굴 조절(입술 크기·위치)에 맞춰 입술선도 같이 옮겨요
+        const cx = lipW.c.cx + lipW.ox
+        const cy = lipW.c.cy + lipW.oy
+        const outer = m.lipOutline.map(([x, y]) => ({ x: cx + (x - lipW.c.cx) * lipW.sx, y: cy + (y - lipW.c.cy) * lipW.sy }))
+        paintLips(ctx, outer, [], lip)
+        const xs = outer.map((p) => p.x)
+        const ys = outer.map((p) => p.y)
+        const pad = 24
+        const x = Math.max(0, Math.floor(Math.min(...xs)) - pad)
+        const y = Math.max(0, Math.floor(Math.min(...ys)) - pad)
+        const w = Math.min(size, Math.ceil(Math.max(...xs)) + pad) - x
+        const h = Math.min(size, Math.ceil(Math.max(...ys)) + pad) - y
+        const piece = document.createElement('canvas')
+        piece.width = w
+        piece.height = h
+        piece.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h)
+        setOut({ url: piece.toDataURL('image/png'), x, y, w, h })
+      })
+      .catch(() => alive && setOut(null))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return lip ? out : null
 }
