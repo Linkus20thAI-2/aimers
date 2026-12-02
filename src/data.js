@@ -71,13 +71,13 @@ export const DEFAULT_PROFILE = {
 // How each type is tried on:
 //   apply  – drawn on the face as a makeup layer
 //   base   – foundation / cushion: recolours the skin with the product shade
-//   paint  – concealer: drag on the face to dab it on and check the match
+//   paint  – concealer · eyeshadow: drag on the face to paint it on (brush size · opacity)
 //   swatch – eyeliner / mascara: only the colours are shown
 //   care   – skincare: no colour, info and ingredients only
 export const CATEGORIES = {
   lip: 'apply',
   blush: 'apply',
-  eye: 'apply',
+  eye: 'paint', // 아이섀도는 직접 브러시로 칠해요
   foundation: 'base',
   cushion: 'base',
   concealer: 'paint',
@@ -455,10 +455,10 @@ export function makeLayer(product, shadeIdx = 0) {
     category: product.category,
     product,
     shadeIdx,
-    intensity: product.category === 'concealer' ? 80 : 70,
+    intensity: product.category === 'concealer' ? 80 : product.category === 'eye' ? 45 : 70,
     visible: true,
     pos: { x: 0, y: 0, size: 100 }, // blush only: outward(+)/inward(-), down(+)/up(-) in photo px, size %
-    strokes: [], // concealer only: [{ size, pts: [[x, y], ...] }] in photo pixels
+    strokes: [], // concealer · eyeshadow: [{ size, pts: [[x, y], ...] }] in photo pixels
     finish: product.category === 'lip' ? guessFinish(product) : null, // lip only: matte | satin | gloss | tint | sheer
   }
 }
@@ -479,7 +479,7 @@ export function layersToMakeup(layers) {
     if (mode === 'swatch') continue
     const v = { color: l.product.shades[l.shadeIdx].color, intensity: l.intensity / 100 }
     if (mode === 'base') m.base = v
-    else if (mode === 'paint') m.concealer = { ...v, strokes: l.strokes || [] }
+    else if (mode === 'paint') m[l.category === 'eye' ? 'eyePaint' : 'concealer'] = { ...v, strokes: l.strokes || [] }
     else if (l.category === 'blush') m.blush = { ...v, pos: l.pos || { x: 0, y: 0, size: 100 } }
     else if (l.category === 'lip') m.lip = { ...v, finish: l.finish || guessFinish(l.product) }
     else m[l.category] = v
@@ -504,38 +504,6 @@ export function smoothPath(pts, closed = true) {
 }
 
 /** Eye opening (white + iris) polygon. */
-/**
- * 아이섀도 영역(연하게):
- *   lidNear — 속눈썹 바로 위 좁은 띠(쌍꺼풀 안쪽 아래쪽, 가장 진하게)
- *   lid     — 쌍꺼풀 안쪽만(속눈썹~쌍꺼풀 선, 눈 높이의 약 0.26배). 눈두덩은 칠하지 않아요
- *   under   — 애굣살: 아래 속눈썹 바로 아래 좁은 띠
- * upper / lower: 위·아래 속눈썹 선 점들 [{x, y}] (눈꼬리→눈앞머리 순서 상관없음)
- */
-export function eyeBands(upper, lower) {
-  const mid = (pts) => pts[Math.floor(pts.length / 2)]
-  const u = mid(upper)
-  const l = mid(lower)
-  let dx = u.x - l.x
-  let dy = u.y - l.y
-  const h = Math.hypot(dx, dy) || 1 // 눈 높이
-  dx /= h
-  dy /= h // 위쪽 방향
-  // 가운데는 두껍고 양 끝은 얇게
-  const taper = (i, n) => Math.max(0.2, Math.sin((Math.PI * i) / (n - 1)) ** 0.7)
-  const shift = (pts, amount, dir) =>
-    pts.map((p, i) => {
-      const k = amount * taper(i, pts.length) * dir
-      return { x: p.x + dx * k, y: p.y + dy * k }
-    })
-  const band = (line, amount, dir) => [...line, ...shift(line, amount, dir).reverse()]
-  return {
-    h,
-    lidNear: band(upper, h * 0.14, 1), // 속눈썹 바로 위
-    lid: band(upper, h * 0.26, 1), // 쌍꺼풀 선 아래까지만 (눈두덩은 칠하지 않음)
-    under: band(lower, h * 0.3, -1),
-  }
-}
-
 export function eyeOpening(eye) {
   return [...eye.upper, ...eye.lower]
 }

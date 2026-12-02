@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef } from 'react'
-import { DEFAULT_FACE, LIP_FINISHES, PHOTO_MODELS, eyeBands, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
+import { DEFAULT_FACE, LIP_FINISHES, PHOTO_MODELS, eyeOpening, smoothPath } from '../data.js'
 import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
 
 /**
@@ -41,24 +41,13 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
       }
     : {}
   const uid = useId().replace(/:/g, '')
-  const { eye, blush, lip, concealer } = makeup
+  const { eyePaint, blush, lip, concealer } = makeup
   const L = m.landmarks
 
   const shapes = useMemo(
     () => ({
       lip: smoothPath(m.lipOutline),
-      eyes: m.eyeShapes.map((e) => {
-        const pt = ([x, y]) => ({ x, y })
-        const bands = eyeBands(e.upper.map(pt), e.lower.map(pt))
-        const path = (poly) => smoothPath(poly.map((p) => [Math.round(p.x), Math.round(p.y)]))
-        return {
-          open: smoothPath(eyeOpening(e)),
-          shadow: smoothPath(eyeshadowArea(e)),
-          lid: path(bands.lid),
-          lidNear: path(bands.lidNear),
-          under: path(bands.under),
-        }
-      }),
+      eyes: m.eyeShapes.map((e) => ({ open: smoothPath(eyeOpening(e)) })),
       // 윤기 하이라이트 자리: 입술 외곽 상자 기준 아랫입술 가운데
       lipShine: (() => {
         const xs = m.lipOutline.map((p) => p[0])
@@ -93,8 +82,8 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
     >
       <defs>
         {/* 아이섀도: 쌍꺼풀 안쪽만 칠하니 조금만 흐리게(위로 번지지 않게) */}
-        <filter id={`es${uid}`} x="-20%" y="-60%" width="140%" height="220%">
-          <feGaussianBlur stdDeviation="2.5" />
+        <filter id={`es${uid}`} x="-30%" y="-60%" width="160%" height="220%">
+          <feGaussianBlur stdDeviation="4" />
         </filter>
         <filter id={`e${uid}`} x="-30%" y="-60%" width="160%" height="220%">
           <feGaussianBlur stdDeviation="6" />
@@ -154,23 +143,22 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         </g>
       )}
 
-      {eye &&
-        shapes.eyes.map((s, i) => (
-          <g key={'eye' + i} className="mk-layer" transform={overlayTransform(eyeW[i])}>
-            <g mask={`url(#em${uid}${i})`}>
-              {/* 쌍꺼풀 안(속눈썹 위 좁은 부분) + 애굣살만, 연하게 */}
-              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.42} filter={`url(#es${uid})`}>
-                <path d={s.lid} fill={eye.color} />
-              </g>
-              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.36} filter={`url(#es${uid})`}>
-                <path d={s.lidNear} fill={eye.color} />
-              </g>
-              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.28} filter={`url(#es${uid})`}>
-                <path d={s.under} fill={eye.color} />
-              </g>
-            </g>
-          </g>
-        ))}
+      {/* 아이섀도: 사용자가 브러시로 칠한 자국 — 피부와 곱해서 자연스럽게, 가장자리는 부드럽게 */}
+      {eyePaint && eyePaint.strokes.length > 0 && (
+        <g className="mk-layer" style={{ mixBlendMode: 'multiply' }} opacity={eyePaint.intensity} filter={`url(#es${uid})`}>
+          {eyePaint.strokes.map((st, i) => (
+            <path
+              key={i}
+              d={st.pts.length === 1 ? `M${st.pts[0][0]} ${st.pts[0][1]}h0.1` : 'M' + st.pts.map((q) => q.join(' ')).join(' L')}
+              fill="none"
+              stroke={eyePaint.color}
+              strokeWidth={st.size}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))}
+        </g>
+      )}
 
       {blush && (
         <g className="mk-layer" style={{ mixBlendMode: 'multiply' }} opacity={blush.intensity * 0.5} filter={`url(#c${uid})`}>

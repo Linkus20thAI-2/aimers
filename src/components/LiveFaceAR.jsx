@@ -1,7 +1,6 @@
 // 내 얼굴 실시간 AR — MediaPipe Face Landmarker(브라우저 안에서만 동작, 얼굴 영상은 서버로 보내지 않음)
 // 전면 카메라 영상 위에 립 · 블러셔 · 아이섀도 · 베이스를 얼굴 점(478개)에 맞춰 매 프레임 그려요.
 import { useEffect, useRef, useState } from 'react'
-import { eyeBands } from '../data.js'
 import { LIP_FINISHES } from '../data.js'
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm'
@@ -66,7 +65,7 @@ function pathOf(ctx, pts, idx) {
 }
 
 function drawMakeup(ctx, pts, makeup, faceW) {
-  const { base, eye, blush, lip } = makeup
+  const { base, blush, lip } = makeup
   ctx.save()
 
   if (base) {
@@ -76,25 +75,6 @@ function drawMakeup(ctx, pts, makeup, faceW) {
     ctx.beginPath()
     pathOf(ctx, pts, FACE_OVAL)
     ctx.fill()
-  }
-
-  if (eye) {
-    // 쌍꺼풀 안(속눈썹 위 좁은 부분) + 애굣살만, 연하게
-    ctx.globalCompositeOperation = 'multiply'
-    for (const e of EYES) {
-      const bands = eyeBands(e.lid.map((i) => pts[i]), e.lower.map((i) => pts[i]))
-      const fillBand = (poly, alpha, blur) => {
-        ctx.filter = `blur(${Math.max(1, blur)}px)`
-        ctx.fillStyle = hexA(eye.color, alpha)
-        ctx.beginPath()
-        poly.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
-        ctx.closePath()
-        ctx.fill()
-      }
-      fillBand(bands.lid, eye.intensity * 0.4, bands.h * 0.07) // 쌍꺼풀 선까지 연하게
-      fillBand(bands.lidNear, eye.intensity * 0.35, bands.h * 0.04) // 속눈썹 쪽은 조금 더
-      fillBand(bands.under, eye.intensity * 0.28, bands.h * 0.07) // 애굣살은 더 연하게
-    }
   }
 
   if (blush) {

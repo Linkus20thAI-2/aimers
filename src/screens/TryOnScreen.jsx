@@ -11,7 +11,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
   const [selected, setSelected] = useState(focus || layers[layers.length - 1]?.id)
   const [peek, setPeek] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [brush, setBrush] = useState(36)
+  const [brush, setBrush] = useState(24)
   const strokeRef = useRef(null)
 
   const gender = profile.gender || 'female'
@@ -169,7 +169,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
               </>
             )}
             <p className="label">
-              {t('intensity')} · {active.intensity}%
+              {tryOnMode(active.category) === 'paint' ? t('opacity') : t('intensity')} · {active.intensity}%
             </p>
             <input
               type="range"
@@ -185,18 +185,18 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
             )}
             {tryOnMode(active.category) === 'paint' && (
               <div className="paint-tools">
-                {mode === 'face' && <p className="note">{t('paintModelOnly')}</p>}
+                {mode !== 'model' && <p className="note">{t('paintModelOnly')}</p>}
                 <p className="label">
                   {t('brush')} · {brush}
                 </p>
                 <input
                   type="range"
-                  min="14"
+                  min="6"
                   max="80"
                   value={brush}
                   onChange={(e) => setBrush(+e.target.value)}
                   className="range"
-                  style={{ '--fill': `${((brush - 14) / 66) * 100}%` }}
+                  style={{ '--fill': `${((brush - 6) / 74) * 100}%` }}
                 />
                 <div className="row gap8 paint-btns">
                   <button
