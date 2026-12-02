@@ -57,6 +57,8 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         return {
           lower: { cx: (x0 + x1) / 2, cy: y0 + h * 0.7, rx: w * 0.13, ry: h * 0.045 },
           upper: { cx: (x0 + x1) / 2, cy: y0 + h * 0.24, rx: w * 0.06, ry: h * 0.025 },
+          glow: { cx: (x0 + x1) / 2, cy: y0 + h * 0.72, rx: w * 0.22, ry: h * 0.11 },
+          glints: [-1, 1].map((sd) => ({ cx: (x0 + x1) / 2 + sd * w * 0.14, cy: y0 + h * 0.68, rx: w * 0.035, ry: h * 0.028 })),
         }
       })(),
     }),
@@ -186,6 +188,19 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
                   <ellipse {...shapes.lipShine.lower} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.5} />
                   <ellipse {...shapes.lipShine.upper} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.25} />
                 </g>
+                {f.wet > 0 && (
+                  <>
+                    {/* ③ 촉촉한 빛(글로시·시어) */}
+                    <g style={{ mixBlendMode: 'screen' }} filter={`url(#k${uid})`}>
+                      <ellipse {...shapes.lipShine.glow} fill="#fff" opacity={f.wet * Math.min(1, a + 0.3) * 0.32} />
+                    </g>
+                    <g style={{ mixBlendMode: 'screen' }} filter={`url(#m${uid})`}>
+                      {shapes.lipShine.glints.map((g, i) => (
+                        <ellipse key={i} {...g} fill="#fff" opacity={f.wet * Math.min(1, a + 0.3) * 0.55} />
+                      ))}
+                    </g>
+                  </>
+                )}
               </g>
             )}
           </g>
