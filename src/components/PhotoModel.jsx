@@ -55,8 +55,8 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
         const w = x1 - x0, h = y1 - y0
         return {
-          lower: { cx: (x0 + x1) / 2, cy: y0 + h * 0.7, rx: w * 0.13, ry: h * 0.045 },
-          upper: { cx: (x0 + x1) / 2, cy: y0 + h * 0.24, rx: w * 0.06, ry: h * 0.025 },
+          lower: { cx: (x0 + x1) / 2, cy: y0 + h * 0.7, rx: w * 0.2, ry: h * 0.12 },
+          upper: { cx: (x0 + x1) / 2, cy: y0 + h * 0.24, rx: w * 0.09, ry: h * 0.06 },
         }
       })(),
     }),
@@ -87,6 +87,12 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         <filter id={`c${uid}`} x="-80%" y="-80%" width="260%" height="260%">
           <feGaussianBlur stdDeviation="30" />
         </filter>
+        {/* 립 빛: 가운데만 밝고 가장자리로 갈수록 투명한 타원 */}
+        <radialGradient id={`sg${uid}`}>
+          <stop offset="0" stopColor="#fff" stopOpacity="1" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
         <filter id={`l${uid}`} x="-10%" y="-20%" width="120%" height="140%">
           <feGaussianBlur stdDeviation="1.6" />
         </filter>
@@ -182,9 +188,9 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
                   <path d={shapes.lip} fill={lip.color} />
                 </g>
                 {/* ② 반사광 */}
-                <g style={{ mixBlendMode: 'screen' }} filter={`url(#m${uid})`}>
-                  <ellipse {...shapes.lipShine.lower} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.5} />
-                  <ellipse {...shapes.lipShine.upper} fill="#fff" opacity={f.shine * Math.min(1, a + 0.3) * 0.25} />
+                <g style={{ mixBlendMode: 'screen' }}>
+                  <ellipse {...shapes.lipShine.lower} fill={`url(#sg${uid})`} opacity={Math.min(1, f.shine * Math.min(1, a + 0.3) * 0.55)} />
+                  <ellipse {...shapes.lipShine.upper} fill={`url(#sg${uid})`} opacity={Math.min(1, f.shine * Math.min(1, a + 0.3) * 0.3)} />
                 </g>
               </g>
             )}

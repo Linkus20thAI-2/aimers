@@ -158,20 +158,30 @@ function drawLipLayers(ctx, pts, lip, faceW) {
     lipPath(ctx, pts)
     ctx.fill('evenodd')
 
-    // ② 반사광: 아랫입술 가운데 가늘고 긴 빛줄기 + 윗입술 아주 작은 빛
+    // ② 빛: 하얀 긴 타원인데 가운데만 살짝 밝고 가장자리로 갈수록 투명하게 사라져요(선이 보이지 않게)
     ctx.globalCompositeOperation = 'screen'
-    ctx.filter = `blur(${Math.max(1, faceW * 0.005)}px)`
-    const streaks = [
-      { from: pts[14], to: pts[17], at: 0.38, rx: 0.11, ry: 0.018, k: 0.5 }, // 아랫입술
-      { from: pts[13], to: pts[0], at: 0.55, rx: 0.05, ry: 0.012, k: 0.25 }, // 윗입술
+    ctx.filter = 'none'
+    const glows = [
+      { from: pts[14], to: pts[17], at: 0.42, rx: 0.2, ry: 0.05, k: 0.55 }, // 아랫입술
+      { from: pts[13], to: pts[0], at: 0.5, rx: 0.09, ry: 0.025, k: 0.3 }, // 윗입술
     ]
-    for (const s of streaks) {
+    for (const s of glows) {
       const x = s.from.x + (s.to.x - s.from.x) * s.at
       const y = s.from.y + (s.to.y - s.from.y) * s.at
-      ctx.fillStyle = `rgba(255, 255, 255, ${k * s.k})`
+      const al = k * s.k
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(ang)
+      ctx.scale(lipW * s.rx, lipW * s.ry)
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      g.addColorStop(0, `rgba(255, 255, 255, ${al})`)
+      g.addColorStop(0.45, `rgba(255, 255, 255, ${al * 0.45})`)
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+      ctx.fillStyle = g
       ctx.beginPath()
-      ctx.ellipse(x, y, lipW * s.rx, lipW * s.ry, ang, 0, Math.PI * 2)
+      ctx.arc(0, 0, 1, 0, Math.PI * 2)
       ctx.fill()
+      ctx.restore()
     }
     ctx.restore()
   }
