@@ -71,13 +71,13 @@ export const DEFAULT_PROFILE = {
 // How each type is tried on:
 //   apply  – drawn on the face as a makeup layer
 //   base   – foundation / cushion: recolours the skin with the product shade
-//   paint  – concealer: drag on the face to dab it on and check the match
+//   paint  – concealer · eyeshadow: drag on the face to paint it on (brush size · opacity)
 //   swatch – eyeliner / mascara: only the colours are shown
 //   care   – skincare: no colour, info and ingredients only
 export const CATEGORIES = {
   lip: 'apply',
   blush: 'apply',
-  eye: 'apply',
+  eye: 'paint', // 아이섀도는 직접 브러시로 칠해요
   foundation: 'base',
   cushion: 'base',
   concealer: 'paint',
@@ -212,16 +212,6 @@ export const CATALOG = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const KEYWORDS = [
-  [/(파데|파운데이션|foundation)/, 'foundation'],
-  [/(쿠션|cushion)/, 'cushion'],
-  [/(컨실러|concealer)/, 'concealer'],
-  [/(라이너|liner)/, 'eyeliner'],
-  [/(마스카라|mascara)/, 'mascara'],
-  [/(립|lip|틴트|tint)/, 'lip'],
-  [/(블러|blush|치크|cheek)/, 'blush'],
-  [/(섀도|shadow|eye|아이)/, 'eye'],
-]
 
 /** Shrink a photo before upload (longest side ≤ 1536px): small enough to send, big enough to read small label text. */
 function shrinkImage(dataUrl, max = 1536) {
@@ -247,6 +237,15 @@ function shrinkImage(dataUrl, max = 1536) {
 async function identifyImage(dataUrl) {
   const image = await shrinkImage(dataUrl)
   if (!image) return null
+  return askServer({ image })
+}
+
+/** 제품명 글자로 찾기 — 서버 AI에 물어봐요 */
+async function identifyText(text) {
+  return askServer({ text })
+}
+
+async function askServer(payload) {
   const headers = { 'Content-Type': 'application/json' }
   let code = null
   try {
@@ -255,7 +254,7 @@ async function identifyImage(dataUrl) {
     // storage blocked
   }
   if (code) headers['x-demo-code'] = code
-  const res = await fetch('/api/identify', { method: 'POST', headers, body: JSON.stringify({ image }) })
+  const res = await fetch('/api/identify', { method: 'POST', headers, body: JSON.stringify(payload) })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || 'request_failed')
   if (!data.found) return null
@@ -281,26 +280,17 @@ async function identifyImage(dataUrl) {
  */
 export async function identifyProduct(query) {
   if (query && typeof query === 'object' && query.image) return identifyImage(query.image)
-  await sleep(1100)
-  const q = String(query || '').trim().toLowerCase()
+  const raw = String(query || '').trim()
+  const q = raw.toLowerCase()
   if (!q) return null
-  const byKeyword = KEYWORDS.find(([re]) => re.test(q))
-  const hit =
-    CATALOG.find((p) => p.barcode === q || p.id === q) ||
-    CATALOG.find((p) => p.name.toLowerCase().includes(q)) ||
-    (byKeyword && CATALOG.find((p) => p.category === byKeyword[1])) ||
-    null
-  if (hit) return hit
-  // Unknown item: still return something linkable to a web search.
-  return {
-    id: 'web-' + q,
-    name: String(query),
-    brand: '',
-    category: 'lip',
-    inOliveYoung: false,
-    shades: [{ name: 'Default', color: '#d0607a' }],
-    ingredients: [],
+  // 데모 버튼·데모 바코드는 샘플 제품 그대로
+  const demo = CATALOG.find((p) => p.barcode === q || p.id === q) || CATALOG.find((p) => p.name.toLowerCase() === q)
+  if (demo) {
+    await sleep(600)
+    return demo
   }
+  // 그 밖의 제품명은 AI가 실제 제품을 찾아요(예전처럼 '블러셔' 글자만 보고 샘플을 보여 주지 않아요)
+  return identifyText(raw)
 }
 
 // 시연용 제품의 올리브영 상품번호(goodsNo). 올리브영은 공개 API가 없어서 상세페이지 번호를 자동으로 알 수 없어요.
@@ -401,11 +391,12 @@ export const PHOTO_MODELS = {
  *   blur:  경계 번짐(매트·벨벳은 조금 더 보송하게)
  */
 export const LIP_FINISHES = {
-  matte: { cover: 0.55, color: 0, stain: 0.35, shine: 0, blur: 1.6 },
-  satin: { cover: 0.45, color: 0, stain: 0.4, shine: 0.14, blur: 1.2 },
-  gloss: { cover: 0.38, color: 0, stain: 0.42, shine: 0.38, blur: 1 },
+  // 모두 틴트처럼 입술에 물드는 방식(stain)이 바탕이고, 제형마다 덮는 정도(cover)와 윤기(shine)만 조금씩 달라요
+  matte: { cover: 0.24, color: 0, stain: 0.6, shine: 0, blur: 1.4 },
+  satin: { cover: 0.2, color: 0, stain: 0.6, shine: 0.1, blur: 1.2 },
+  gloss: { cover: 0.16, color: 0, stain: 0.6, shine: 0.3, blur: 1 },
   tint: { cover: 0.15, color: 0, stain: 0.6, shine: 0.12, blur: 1.2 },
-  sheer: { cover: 0.18, color: 0, stain: 0.38, shine: 0.3, blur: 1 },
+  sheer: { cover: 0.1, color: 0, stain: 0.45, shine: 0.22, blur: 1 },
 }
 export const FINISH_KEYS = Object.keys(LIP_FINISHES)
 
@@ -464,10 +455,10 @@ export function makeLayer(product, shadeIdx = 0) {
     category: product.category,
     product,
     shadeIdx,
-    intensity: product.category === 'concealer' ? 80 : 70,
+    intensity: product.category === 'concealer' ? 80 : product.category === 'eye' ? 45 : 70,
     visible: true,
     pos: { x: 0, y: 0, size: 100 }, // blush only: outward(+)/inward(-), down(+)/up(-) in photo px, size %
-    strokes: [], // concealer only: [{ size, pts: [[x, y], ...] }] in photo pixels
+    strokes: [], // concealer · eyeshadow: [{ size, pts: [[x, y], ...] }] in photo pixels
     finish: product.category === 'lip' ? guessFinish(product) : null, // lip only: matte | satin | gloss | tint | sheer
   }
 }
@@ -488,7 +479,7 @@ export function layersToMakeup(layers) {
     if (mode === 'swatch') continue
     const v = { color: l.product.shades[l.shadeIdx].color, intensity: l.intensity / 100 }
     if (mode === 'base') m.base = v
-    else if (mode === 'paint') m.concealer = { ...v, strokes: l.strokes || [] }
+    else if (mode === 'paint') m[l.category === 'eye' ? 'eyePaint' : 'concealer'] = { ...v, strokes: l.strokes || [] }
     else if (l.category === 'blush') m.blush = { ...v, pos: l.pos || { x: 0, y: 0, size: 100 } }
     else if (l.category === 'lip') m.lip = { ...v, finish: l.finish || guessFinish(l.product) }
     else m[l.category] = v
