@@ -504,6 +504,38 @@ export function smoothPath(pts, closed = true) {
 }
 
 /** Eye opening (white + iris) polygon. */
+/**
+ * 아이섀도 영역(연하게):
+ *   lidNear — 속눈썹 바로 위 좁은 띠(쌍꺼풀 안쪽 아래쪽, 가장 진하게)
+ *   lid     — 쌍꺼풀 선 정도까지(눈 높이의 약 0.55배)만, 눈두덩 전체는 칠하지 않아요
+ *   under   — 애굣살: 아래 속눈썹 바로 아래 좁은 띠
+ * upper / lower: 위·아래 속눈썹 선 점들 [{x, y}] (눈꼬리→눈앞머리 순서 상관없음)
+ */
+export function eyeBands(upper, lower) {
+  const mid = (pts) => pts[Math.floor(pts.length / 2)]
+  const u = mid(upper)
+  const l = mid(lower)
+  let dx = u.x - l.x
+  let dy = u.y - l.y
+  const h = Math.hypot(dx, dy) || 1 // 눈 높이
+  dx /= h
+  dy /= h // 위쪽 방향
+  // 가운데는 두껍고 양 끝은 얇게
+  const taper = (i, n) => Math.max(0.2, Math.sin((Math.PI * i) / (n - 1)) ** 0.7)
+  const shift = (pts, amount, dir) =>
+    pts.map((p, i) => {
+      const k = amount * taper(i, pts.length) * dir
+      return { x: p.x + dx * k, y: p.y + dy * k }
+    })
+  const band = (line, amount, dir) => [...line, ...shift(line, amount, dir).reverse()]
+  return {
+    h,
+    lidNear: band(upper, h * 0.28, 1),
+    lid: band(upper, h * 0.55, 1),
+    under: band(lower, h * 0.38, -1),
+  }
+}
+
 export function eyeOpening(eye) {
   return [...eye.upper, ...eye.lower]
 }

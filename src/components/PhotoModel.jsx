@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef } from 'react'
-import { DEFAULT_FACE, LIP_FINISHES, PHOTO_MODELS, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
+import { DEFAULT_FACE, LIP_FINISHES, PHOTO_MODELS, eyeBands, eyeOpening, eyeshadowArea, smoothPath } from '../data.js'
 import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
 
 /**
@@ -47,7 +47,18 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
   const shapes = useMemo(
     () => ({
       lip: smoothPath(m.lipOutline),
-      eyes: m.eyeShapes.map((e) => ({ open: smoothPath(eyeOpening(e)), shadow: smoothPath(eyeshadowArea(e)) })),
+      eyes: m.eyeShapes.map((e) => {
+        const pt = ([x, y]) => ({ x, y })
+        const bands = eyeBands(e.upper.map(pt), e.lower.map(pt))
+        const path = (poly) => smoothPath(poly.map((p) => [Math.round(p.x), Math.round(p.y)]))
+        return {
+          open: smoothPath(eyeOpening(e)),
+          shadow: smoothPath(eyeshadowArea(e)),
+          lid: path(bands.lid),
+          lidNear: path(bands.lidNear),
+          under: path(bands.under),
+        }
+      }),
       // 윤기 하이라이트 자리: 입술 외곽 상자 기준 아랫입술 가운데
       lipShine: (() => {
         const xs = m.lipOutline.map((p) => p[0])
@@ -143,8 +154,15 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
         shapes.eyes.map((s, i) => (
           <g key={'eye' + i} className="mk-layer" transform={overlayTransform(eyeW[i])}>
             <g mask={`url(#em${uid}${i})`}>
-              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.75} filter={`url(#e${uid})`}>
-                <path d={s.shadow} fill={eye.color} />
+              {/* 쌍꺼풀 안(속눈썹 위 좁은 부분) + 애굣살만, 연하게 */}
+              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.42} filter={`url(#e${uid})`}>
+                <path d={s.lid} fill={eye.color} />
+              </g>
+              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.36} filter={`url(#e${uid})`}>
+                <path d={s.lidNear} fill={eye.color} />
+              </g>
+              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.28} filter={`url(#e${uid})`}>
+                <path d={s.under} fill={eye.color} />
               </g>
             </g>
           </g>

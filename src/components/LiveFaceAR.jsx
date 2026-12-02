@@ -1,6 +1,7 @@
 // 내 얼굴 실시간 AR — MediaPipe Face Landmarker(브라우저 안에서만 동작, 얼굴 영상은 서버로 보내지 않음)
 // 전면 카메라 영상 위에 립 · 블러셔 · 아이섀도 · 베이스를 얼굴 점(478개)에 맞춰 매 프레임 그려요.
 import { useEffect, useRef, useState } from 'react'
+import { eyeBands } from '../data.js'
 import { LIP_FINISHES } from '../data.js'
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm'
@@ -16,8 +17,16 @@ const FACE_OVAL = [
 ]
 // 눈 위 눈꺼풀(바깥→안) + 눈썹 아래 선(바깥→안)
 const EYES = [
-  { lid: [33, 246, 161, 160, 159, 158, 157, 173, 133], brow: [46, 53, 52, 65, 55] },
-  { lid: [263, 466, 388, 387, 386, 385, 384, 398, 362], brow: [276, 283, 282, 295, 285] },
+  {
+    lid: [33, 246, 161, 160, 159, 158, 157, 173, 133],
+    lower: [33, 7, 163, 144, 145, 153, 154, 155, 133],
+    brow: [46, 53, 52, 65, 55],
+  },
+  {
+    lid: [263, 466, 388, 387, 386, 385, 384, 398, 362],
+    lower: [263, 249, 390, 373, 374, 380, 381, 382, 362],
+    brow: [276, 283, 282, 295, 285],
+  },
 ]
 const CHEEKS = [50, 280] // 볼 가운데(광대 앞쪽)
 const FACE_SIDES = [234, 454] // 얼굴 폭 기준
@@ -70,21 +79,21 @@ function drawMakeup(ctx, pts, makeup, faceW) {
   }
 
   if (eye) {
+    // 쌍꺼풀 안(속눈썹 위 좁은 부분) + 애굣살만, 연하게
     ctx.globalCompositeOperation = 'multiply'
-    ctx.filter = `blur(${faceW * 0.02}px)`
-    ctx.fillStyle = hexA(eye.color, eye.intensity * 0.55)
     for (const e of EYES) {
-      const lid = e.lid.map((i) => pts[i])
-      // 눈썹 쪽으로 55%만 올라간 선 → 눈두덩 영역
-      const top = e.brow.map((i, k) => {
-        const l = lid[Math.round((k / (e.brow.length - 1)) * (lid.length - 1))]
-        return { x: l.x + (pts[i].x - l.x) * 0.55, y: l.y + (pts[i].y - l.y) * 0.55 }
-      })
-      ctx.beginPath()
-      lid.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
-      ;[...top].reverse().forEach((p) => ctx.lineTo(p.x, p.y))
-      ctx.closePath()
-      ctx.fill()
+      const bands = eyeBands(e.lid.map((i) => pts[i]), e.lower.map((i) => pts[i]))
+      const fillBand = (poly, alpha, blur) => {
+        ctx.filter = `blur(${Math.max(1, blur)}px)`
+        ctx.fillStyle = hexA(eye.color, alpha)
+        ctx.beginPath()
+        poly.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
+        ctx.closePath()
+        ctx.fill()
+      }
+      fillBand(bands.lid, eye.intensity * 0.4, bands.h * 0.22) // 쌍꺼풀 선까지 연하게
+      fillBand(bands.lidNear, eye.intensity * 0.35, bands.h * 0.12) // 속눈썹 쪽은 조금 더
+      fillBand(bands.under, eye.intensity * 0.28, bands.h * 0.15) // 애굣살은 더 연하게
     }
   }
 
