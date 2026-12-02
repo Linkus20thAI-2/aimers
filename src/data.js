@@ -507,7 +507,7 @@ export function smoothPath(pts, closed = true) {
 /**
  * 아이섀도 영역(연하게):
  *   lidNear — 속눈썹 바로 위 좁은 띠(쌍꺼풀 안쪽 아래쪽, 가장 진하게)
- *   lid     — 쌍꺼풀 선 정도까지(눈 높이의 약 0.55배)만, 눈두덩 전체는 칠하지 않아요
+ *   lid     — 쌍꺼풀 안쪽만(속눈썹~쌍꺼풀 선, 눈 높이의 약 0.26배). 눈두덩은 칠하지 않아요
  *   under   — 애굣살: 아래 속눈썹 바로 아래 좁은 띠
  * upper / lower: 위·아래 속눈썹 선 점들 [{x, y}] (눈꼬리→눈앞머리 순서 상관없음)
  */
@@ -530,9 +530,9 @@ export function eyeBands(upper, lower) {
   const band = (line, amount, dir) => [...line, ...shift(line, amount, dir).reverse()]
   return {
     h,
-    lidNear: band(upper, h * 0.28, 1),
-    lid: band(upper, h * 0.55, 1),
-    under: band(lower, h * 0.38, -1),
+    lidNear: band(upper, h * 0.14, 1), // 속눈썹 바로 위
+    lid: band(upper, h * 0.26, 1), // 쌍꺼풀 선 아래까지만 (눈두덩은 칠하지 않음)
+    under: band(lower, h * 0.3, -1),
   }
 }
 

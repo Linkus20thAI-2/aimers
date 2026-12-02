@@ -91,9 +91,9 @@ function drawMakeup(ctx, pts, makeup, faceW) {
         ctx.closePath()
         ctx.fill()
       }
-      fillBand(bands.lid, eye.intensity * 0.4, bands.h * 0.22) // 쌍꺼풀 선까지 연하게
-      fillBand(bands.lidNear, eye.intensity * 0.35, bands.h * 0.12) // 속눈썹 쪽은 조금 더
-      fillBand(bands.under, eye.intensity * 0.28, bands.h * 0.15) // 애굣살은 더 연하게
+      fillBand(bands.lid, eye.intensity * 0.4, bands.h * 0.07) // 쌍꺼풀 선까지 연하게
+      fillBand(bands.lidNear, eye.intensity * 0.35, bands.h * 0.04) // 속눈썹 쪽은 조금 더
+      fillBand(bands.under, eye.intensity * 0.28, bands.h * 0.07) // 애굣살은 더 연하게
     }
   }
 

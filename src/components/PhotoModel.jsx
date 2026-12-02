@@ -92,6 +92,10 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
       {...paintHandlers}
     >
       <defs>
+        {/* 아이섀도: 쌍꺼풀 안쪽만 칠하니 조금만 흐리게(위로 번지지 않게) */}
+        <filter id={`es${uid}`} x="-20%" y="-60%" width="140%" height="220%">
+          <feGaussianBlur stdDeviation="2.5" />
+        </filter>
         <filter id={`e${uid}`} x="-30%" y="-60%" width="160%" height="220%">
           <feGaussianBlur stdDeviation="6" />
         </filter>
@@ -155,13 +159,13 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
           <g key={'eye' + i} className="mk-layer" transform={overlayTransform(eyeW[i])}>
             <g mask={`url(#em${uid}${i})`}>
               {/* 쌍꺼풀 안(속눈썹 위 좁은 부분) + 애굣살만, 연하게 */}
-              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.42} filter={`url(#e${uid})`}>
+              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.42} filter={`url(#es${uid})`}>
                 <path d={s.lid} fill={eye.color} />
               </g>
-              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.36} filter={`url(#e${uid})`}>
+              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.36} filter={`url(#es${uid})`}>
                 <path d={s.lidNear} fill={eye.color} />
               </g>
-              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.28} filter={`url(#e${uid})`}>
+              <g style={{ mixBlendMode: 'multiply' }} opacity={eye.intensity * 0.28} filter={`url(#es${uid})`}>
                 <path d={s.under} fill={eye.color} />
               </g>
             </g>
