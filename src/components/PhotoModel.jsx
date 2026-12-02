@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef } from 'react'
 import { DEFAULT_FACE, LIP_FINISHES, PHOTO_MODELS, eyeOpening, smoothPath } from '../data.js'
 import { featureWarps, overlayTransform, useFaceImage } from '../faceWarp.js'
+import { strokeDabs } from '../brush.js'
 
 /**
  * AI model photo (optionally customized with `face`) with makeup drawn as
@@ -129,34 +130,14 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
 
       {concealer && concealer.strokes.length > 0 && (
         <g className="mk-layer" opacity={concealer.intensity * 0.8} filter={`url(#k${uid})`}>
-          {concealer.strokes.map((st, i) => (
-            <path
-              key={i}
-              d={st.pts.length === 1 ? `M${st.pts[0][0]} ${st.pts[0][1]}h0.1` : 'M' + st.pts.map((q) => q.join(' ')).join(' L')}
-              fill="none"
-              stroke={concealer.color}
-              strokeWidth={st.size}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
+          {paintSVG(concealer.strokes, concealer.color, `cp${uid}`)}
         </g>
       )}
 
-      {/* 아이섀도: 사용자가 브러시로 칠한 자국 — 피부와 곱해서 자연스럽게, 가장자리는 부드럽게 */}
+      {/* 아이섀도: 브러시로 칠한 자국(붓처럼 시작·끝 가늘게) — 피부와 곱해서 자연스럽게, 지우개 지원 */}
       {eyePaint && eyePaint.strokes.length > 0 && (
         <g className="mk-layer" style={{ mixBlendMode: 'multiply' }} opacity={eyePaint.intensity} filter={`url(#es${uid})`}>
-          {eyePaint.strokes.map((st, i) => (
-            <path
-              key={i}
-              d={st.pts.length === 1 ? `M${st.pts[0][0]} ${st.pts[0][1]}h0.1` : 'M' + st.pts.map((q) => q.join(' ')).join(' L')}
-              fill="none"
-              stroke={eyePaint.color}
-              strokeWidth={st.size}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
+          {paintSVG(eyePaint.strokes, eyePaint.color, `ep${uid}`)}
         </g>
       )}
 
@@ -220,4 +201,40 @@ export default function PhotoModel({ gender = 'female', face, makeup = {}, highl
       ))}
     </svg>
   )
+}
+
+
+/**
+ * 획들을 SVG로: 칠하기 획은 원(dab)들, 지우개 획은 그때까지 칠한 것에 마스크로 구멍을 내요(순서대로).
+ */
+function paintSVG(strokes, color, idPrefix) {
+  let content = []
+  strokes.forEach((st, i) => {
+    const dabs = strokeDabs(st)
+    if (st.erase) {
+      const id = `${idPrefix}m${i}`
+      content = [
+        <g key={'e' + i}>
+          <defs>
+            <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
+              <rect x="0" y="0" width="1254" height="1254" fill="#fff" />
+              {dabs.map((d, k) => (
+                <circle key={k} cx={d.x} cy={d.y} r={d.r} fill="#000" />
+              ))}
+            </mask>
+          </defs>
+          <g mask={`url(#${id})`}>{content}</g>
+        </g>,
+      ]
+    } else {
+      content.push(
+        <g key={'s' + i} fill={color}>
+          {dabs.map((d, k) => (
+            <circle key={k} cx={d.x} cy={d.y} r={d.r} />
+          ))}
+        </g>,
+      )
+    }
+  })
+  return content
 }

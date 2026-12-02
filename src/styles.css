@@ -508,3 +508,5 @@ input { font: inherit; }
 .reco-line.none { color: var(--muted); font-weight: 500; }
 
 
+
+.tool-seg { margin: 6px 0 4px; }

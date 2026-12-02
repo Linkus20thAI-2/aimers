@@ -1,6 +1,8 @@
 // 내 얼굴 실시간 AR — MediaPipe Face Landmarker(브라우저 안에서만 동작, 얼굴 영상은 서버로 보내지 않음)
 // 전면 카메라 영상 위에 립 · 블러셔 · 아이섀도 · 베이스를 얼굴 점(478개)에 맞춰 매 프레임 그려요.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { bindStrokes, mapStrokes, paintStrokes } from '../brush.js'
+import { useFaceImage } from '../faceWarp.js'
 import { LIP_FINISHES } from '../data.js'
 
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm'
@@ -64,7 +66,7 @@ function pathOf(ctx, pts, idx) {
   ctx.closePath()
 }
 
-function drawMakeup(ctx, pts, makeup, faceW) {
+function drawMakeup(ctx, pts, makeup, faceW, paint) {
   const { base, blush, lip } = makeup
   ctx.save()
 
@@ -104,6 +106,7 @@ function drawMakeup(ctx, pts, makeup, faceW) {
     })
   }
 
+  if (makeup.eyePaint && paint) drawPaint(ctx, pts, makeup.eyePaint, faceW, paint)
   if (lip) drawLip(ctx, pts, lip, faceW)
 
   ctx.restore()
@@ -236,12 +239,89 @@ function drawLip(ctx, pts, lip, faceW) {
   ctx.restore()
 }
 
-export default function LiveFaceAR({ t, makeup }) {
+
+/**
+ * 내 모델에 칠한 아이섀도를 이 얼굴로 옮겨서 그려요.
+ * paint = { src: 모델 얼굴 점(사진 픽셀), binding: 획 점마다 가까운 얼굴 점 번호 }
+ */
+function drawPaint(ctx, pts, eyePaint, faceW, paint) {
+  if (!eyePaint.strokes.length) return
+  const mapped = mapStrokes(eyePaint.strokes, paint.binding, paint.src, pts)
+  const cv = ctx.canvas
+  const off = cv.__paintLayer || (cv.__paintLayer = document.createElement('canvas'))
+  if (off.width !== cv.width || off.height !== cv.height) {
+    off.width = cv.width
+    off.height = cv.height
+  }
+  const o = off.getContext('2d')
+  o.setTransform(1, 0, 0, 1, 0, 0)
+  o.clearRect(0, 0, off.width, off.height)
+  o.setTransform(ctx.getTransform())
+  o.fillStyle = eyePaint.color
+  paintStrokes(o, mapped)
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalCompositeOperation = 'multiply'
+  ctx.globalAlpha = Math.min(1, eyePaint.intensity)
+  ctx.filter = `blur(${Math.max(1, faceW * 0.004)}px)`
+  ctx.drawImage(off, 0, 0)
+  ctx.restore()
+}
+
+let modelLmCache = new Map()
+/**
+ * 내 모델 사진에서 얼굴 점을 한 번 찾아 둬요(칠한 모양을 다른 얼굴로 옮길 때 기준).
+ * 결과: [{x, y}] 사진 픽셀(1254) 좌표, 필요 없을 땐 계산 안 함
+ */
+export function useModelLandmarks(gender, face, needed) {
+  const href = useFaceImage(gender, face)
+  const [lm, setLm] = useState(null)
+  useEffect(() => {
+    if (!needed) return
+    if (modelLmCache.has(href)) {
+      setLm(modelLmCache.get(href))
+      return
+    }
+    let alive = true
+    ;(async () => {
+      try {
+        const im = new Image()
+        im.src = href
+        await im.decode()
+        const lmk = await loadLandmarker()
+        const res = lmk.detectForVideo(im, performance.now())
+        const pts = res.faceLandmarks?.[0]?.map((p) => ({ x: p.x * 1254, y: p.y * 1254 })) || null
+        if (pts) modelLmCache.set(href, pts)
+        if (alive) setLm(pts)
+      } catch {
+        if (alive) setLm(null)
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [href, needed])
+  return lm
+}
+
+/** 획 + 모델 얼굴 점 → 옮길 준비(획이 바뀔 때만 다시 계산) */
+function usePaintBinding(eyePaint, modelLm) {
+  const strokes = eyePaint?.strokes
+  return useMemo(() => {
+    if (!strokes?.length || !modelLm) return null
+    return { src: modelLm, binding: bindStrokes(strokes, modelLm) }
+  }, [strokes, modelLm])
+}
+
+export default function LiveFaceAR({ t, makeup, modelLm }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const makeupRef = useRef(makeup)
   const [status, setStatus] = useState('loading') // loading | ready | noface | error | denied
   makeupRef.current = makeup
+  const paint = usePaintBinding(makeup.eyePaint, modelLm)
+  const paintRef = useRef(paint)
+  paintRef.current = paint
 
   useEffect(() => {
     let stream
@@ -300,7 +380,7 @@ export default function LiveFaceAR({ t, makeup }) {
         if (lm) {
           const pts = lm.map((p) => ({ x: ox + p.x * vw * s, y: oy + p.y * vh * s }))
           const faceW = Math.hypot(pts[FACE_SIDES[1]].x - pts[FACE_SIDES[0]].x, pts[FACE_SIDES[1]].y - pts[FACE_SIDES[0]].y)
-          drawMakeup(ctx, pts, makeupRef.current, faceW)
+          drawMakeup(ctx, pts, makeupRef.current, faceW, paintRef.current)
           lastFace = now
         }
         ctx.restore()
@@ -340,7 +420,8 @@ export default function LiveFaceAR({ t, makeup }) {
  * 불러온 사진(이미 찍어 둔 셀카) 위에 메이크업 — 사진에서 얼굴 점을 한 번 찾고, 레이어가 바뀔 때마다 다시 그려요.
  * 사진은 이 화면 안에서만 쓰고 서버로 보내지 않아요.
  */
-export function PhotoFaceAR({ t, makeup, photo, onPick }) {
+export function PhotoFaceAR({ t, makeup, photo, onPick, modelLm }) {
+  const paint = usePaintBinding(makeup.eyePaint, modelLm)
   const canvasRef = useRef(null)
   const fileRef = useRef(null)
   const [img, setImg] = useState(null)
@@ -402,13 +483,13 @@ export function PhotoFaceAR({ t, makeup, photo, onPick }) {
       if (pts01) {
         const pts = pts01.map((p) => ({ x: ox + p.x * iw * s, y: oy + p.y * ih * s }))
         const faceW = Math.hypot(pts[FACE_SIDES[1]].x - pts[FACE_SIDES[0]].x, pts[FACE_SIDES[1]].y - pts[FACE_SIDES[0]].y)
-        drawMakeup(ctx, pts, makeup, faceW)
+        drawMakeup(ctx, pts, makeup, faceW, paint)
       }
     }
     draw()
     window.addEventListener('resize', draw)
     return () => window.removeEventListener('resize', draw)
-  }, [img, pts01, makeup])
+  }, [img, pts01, makeup, paint])
 
   const pick = (e) => {
     const file = e.target.files?.[0]

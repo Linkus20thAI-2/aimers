@@ -2,7 +2,7 @@ import Icon from '../components/Icon.jsx'
 import { useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
-import LiveFaceAR, { PhotoFaceAR } from '../components/LiveFaceAR.jsx'
+import LiveFaceAR, { PhotoFaceAR, useModelLandmarks } from '../components/LiveFaceAR.jsx'
 import { FINISH_KEYS, canTryOn, guessFinish, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
 
 export default function TryOnScreen({ t, profile, layers, setLayers, recent, focus, onBack }) {
@@ -12,9 +12,11 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
   const [peek, setPeek] = useState(false)
   const [adding, setAdding] = useState(false)
   const [brush, setBrush] = useState(24)
+  const [tool, setTool] = useState('brush') // brush | eraser
   const strokeRef = useRef(null)
 
   const gender = profile.gender || 'female'
+  const modelLm = useModelLandmarks(gender, profile.face, mode !== 'model' && layers.some((l) => l.category === 'eye' && l.strokes?.length))
   const makeup = peek ? {} : layersToMakeup(layers)
   const active = layers.find((l) => l.id === selected)
 
@@ -36,7 +38,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
   const onPaint = (type, pt) => {
     if (!active) return
     if (type === 'start') {
-      strokeRef.current = { size: brush, pts: [pt] }
+      strokeRef.current = tool === 'eraser' ? { size: brush, pts: [pt], erase: true } : { size: brush, pts: [pt] }
       update(active.id, { strokes: [...(active.strokes || []), strokeRef.current], visible: true })
     } else if (type === 'move' && strokeRef.current) {
       const last = strokeRef.current.pts[strokeRef.current.pts.length - 1]
@@ -77,9 +79,9 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
         {mode === 'model' ? (
           <PhotoModel gender={gender} face={profile.face} makeup={makeup} onPaint={painting ? onPaint : undefined} />
         ) : mode === 'face' ? (
-          <LiveFaceAR t={t} makeup={makeup} />
+          <LiveFaceAR t={t} makeup={makeup} modelLm={modelLm} />
         ) : (
-          <PhotoFaceAR t={t} makeup={makeup} photo={facePhoto} onPick={setFacePhoto} />
+          <PhotoFaceAR t={t} makeup={makeup} photo={facePhoto} onPick={setFacePhoto} modelLm={modelLm} />
         )}
 
         {painting && <p className="paint-hint">{t('paintHint')}</p>}
@@ -185,7 +187,15 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
             )}
             {tryOnMode(active.category) === 'paint' && (
               <div className="paint-tools">
-                {mode !== 'model' && <p className="note">{t('paintModelOnly')}</p>}
+                {mode !== 'model' && <p className="note">{t(active.category === 'eye' ? 'paintMapped' : 'paintModelOnly')}</p>}
+                <div className="segmented tool-seg">
+                  <button className={tool === 'brush' ? 'on' : ''} onClick={() => setTool('brush')}>
+                    {t('toolBrush')}
+                  </button>
+                  <button className={tool === 'eraser' ? 'on' : ''} onClick={() => setTool('eraser')}>
+                    {t('toolEraser')}
+                  </button>
+                </div>
                 <p className="label">
                   {t('brush')} · {brush}
                 </p>
