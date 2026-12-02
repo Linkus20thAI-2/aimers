@@ -173,26 +173,6 @@ function drawLipLayers(ctx, pts, lip, faceW) {
       ctx.ellipse(x, y, lipW * s.rx, lipW * s.ry, ang, 0, Math.PI * 2)
       ctx.fill()
     }
-    if (f.wet) {
-      // ③ 촉촉한 빛(글로시·시어): 아랫입술에 넓게 비치는 빛 + 양옆 작은 반짝임
-      const w = f.wet * Math.min(1, a + 0.3)
-      const cx = pts[14].x + (pts[17].x - pts[14].x) * 0.45
-      const cy = pts[14].y + (pts[17].y - pts[14].y) * 0.45
-      ctx.filter = `blur(${faceW * 0.012}px)`
-      ctx.fillStyle = `rgba(255, 255, 255, ${w * 0.32})`
-      ctx.beginPath()
-      ctx.ellipse(cx, cy, lipW * 0.2, lipW * 0.05, ang, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.filter = `blur(${Math.max(0.8, faceW * 0.003)}px)`
-      ctx.fillStyle = `rgba(255, 255, 255, ${w * 0.55})`
-      for (const side of [-1, 1]) {
-        const gx = cx + Math.cos(ang) * side * lipW * 0.14
-        const gy = cy + Math.sin(ang) * side * lipW * 0.14 - lipW * 0.01
-        ctx.beginPath()
-        ctx.ellipse(gx, gy, lipW * 0.035, lipW * 0.011, ang, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
     ctx.restore()
   }
 }

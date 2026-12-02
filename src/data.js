@@ -401,12 +401,12 @@ export const PHOTO_MODELS = {
  *   blur:  경계 번짐(매트·벨벳은 조금 더 보송하게)
  */
 export const LIP_FINISHES = {
-  // 모두 틴트처럼 입술에 물드는 방식(stain)이 바탕이고, 제형마다 덮는 정도(cover)·윤기(shine)·촉촉한 빛(wet)이 달라요
-  matte: { cover: 0.3, color: 0, stain: 0.58, shine: 0, wet: 0, blur: 1.7 },
-  satin: { cover: 0.2, color: 0, stain: 0.6, shine: 0.16, wet: 0, blur: 1.2 },
-  gloss: { cover: 0.16, color: 0, stain: 0.6, shine: 0.55, wet: 0.6, blur: 1 },
+  // 모두 틴트처럼 입술에 물드는 방식(stain)이 바탕이고, 제형마다 덮는 정도(cover)와 윤기(shine)만 조금씩 달라요
+  matte: { cover: 0.24, color: 0, stain: 0.6, shine: 0, blur: 1.4 },
+  satin: { cover: 0.2, color: 0, stain: 0.6, shine: 0.1, blur: 1.2 },
+  gloss: { cover: 0.16, color: 0, stain: 0.6, shine: 0.3, blur: 1 },
   tint: { cover: 0.15, color: 0, stain: 0.6, shine: 0.12, blur: 1.2 },
-  sheer: { cover: 0.08, color: 0, stain: 0.42, shine: 0.3, wet: 0.25, blur: 1 },
+  sheer: { cover: 0.1, color: 0, stain: 0.45, shine: 0.22, blur: 1 },
 }
 export const FINISH_KEYS = Object.keys(LIP_FINISHES)
 
