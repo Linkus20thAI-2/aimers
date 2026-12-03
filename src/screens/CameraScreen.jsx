@@ -1,7 +1,7 @@
 import Icon from '../components/Icon.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
-import { CATALOG, identifyProduct, oliveYoungUrl, recommendShades, tryOnMode, webUrl } from '../data.js'
+import { CATALOG, chipColor, identifyProduct, oliveYoungUrl, recommendShades, tryOnMode, webUrl } from '../data.js'
 import { avoidLabel, findAvoided } from '../ingredients.js'
 
 export function useCamera(facingMode = 'environment') {
@@ -343,6 +343,7 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
   const hasIngredients = product.ingredients.length > 0
   const mode = tryOnMode(product.category)
   const picks = recommendShades(product, profile.personalColor)
+  const noColor = mode !== 'care' && product.shades.length === 0
   return (
     <div className="result">
       <div className="result-hero">
@@ -351,7 +352,7 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
         ) : (
           <div className="product-visual">
             {product.shades.slice(0, 5).map((s, i) => (
-              <span key={s.name} style={{ background: s.color, transform: `rotate(${(i - 1) * 10}deg)` }} />
+              <span key={s.name} style={{ background: chipColor(s), transform: `rotate(${(i - 1) * 10}deg)` }} />
             ))}
           </div>
         )}
@@ -368,7 +369,7 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
           <div className="swatch-list">
             {product.shades.map((s) => (
               <div key={s.name} className="swatch-item">
-                <span className="swatch-chip" style={{ background: s.color }} />
+                <span className="swatch-chip" style={{ background: chipColor(s) }} />
                 <span>{s.name}</span>
               </div>
             ))}
@@ -379,12 +380,22 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
               <span
                 key={s.name}
                 className={'shade-dot' + (picks.includes(s.name) ? ' reco' : '')}
-                style={{ background: s.color }}
+                style={{ background: chipColor(s) }}
                 title={s.name}
               />
             ))}
           </div>
         )}
+
+        {/* 색의 출처를 밝혀요: AI가 지어낸 색은 쓰지 않아요 */}
+        {product.colorSource === 'oy' && (
+          <p className="color-src ok">
+            {t('colorFromOy')}
+            {product.shadeMatched ? ' · ' + product.shades[0].name : ''}
+          </p>
+        )}
+        {product.colorSource === 'photo' && <p className="color-src">{t('colorFromPhoto')}</p>}
+        {noColor && <div className="ing-check unknown">{t('colorUnknown')}</div>}
 
         {profile.personalColor && RECO_SHOWN.includes(product.category) && (
           <p className={'reco-line' + (picks.length ? '' : ' none')}>
@@ -440,6 +451,10 @@ function ResultSheet({ t, lang, product, profile, photo, onTryOn, onScanAgain })
 
       {mode === 'care' ? (
         <p className="note">{t('careOnly')}</p>
+      ) : noColor ? (
+        <button className="btn primary full big" onClick={onScanAgain}>
+          {t('shootSwatch')}
+        </button>
       ) : mode === 'swatch' ? (
         <p className="note">{t('swatchOnly')}</p>
       ) : (

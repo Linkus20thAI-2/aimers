@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import TopBar from '../components/TopBar.jsx'
 import PhotoModel from '../components/PhotoModel.jsx'
 import LiveFaceAR, { PhotoFaceAR, useModelLandmarks } from '../components/LiveFaceAR.jsx'
-import { FINISH_KEYS, canTryOn, guessFinish, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
+import { FINISH_KEYS, canTryOn, chipColor, guessFinish, layersToMakeup, makeLayer, tryOnMode, upsertLayer } from '../data.js'
 
 export default function TryOnScreen({ t, profile, layers, setLayers, recent, focus, onBack }) {
   const [mode, setMode] = useState('model') // model | face | photo
@@ -31,7 +31,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
     setSelected(layer.id)
     setAdding(false)
   }
-  const addable = recent.filter((p) => canTryOn(p.category) && !layers.some((l) => l.product.id === p.id))
+  const addable = recent.filter((p) => canTryOn(p.category) && p.shades.length > 0 && !layers.some((l) => l.product.id === p.id))
 
   // Concealer: drag on the model to dab it on.
   const painting = mode === 'model' && active && tryOnMode(active.category) === 'paint'
@@ -107,7 +107,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
             ) : (
               addable.map((p) => (
                 <button key={p.id} className="add-item" onClick={() => add(p)}>
-                  <i style={{ background: p.shades[0].color }} />
+                  <i style={{ background: chipColor(p.shades[0]) }} />
                   <span>{p.name}</span>
                   <span className="muted small">{t('cat.' + p.category)}</span>
                 </button>
@@ -123,7 +123,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
             {[...layers].reverse().map((l) => (
               <li key={l.id} className={'layer' + (l.id === selected ? ' sel' : '') + (l.visible ? '' : ' off')}>
                 <button className="layer-main" onClick={() => setSelected(l.id)}>
-                  <i style={{ background: l.product.shades[l.shadeIdx].color }} />
+                  <i style={{ background: chipColor(l.product.shades[l.shadeIdx]) }} />
                   <span className="layer-cat">{t('cat.' + l.category)}</span>
                   <span className="layer-name">{l.product.name}</span>
                 </button>
@@ -148,7 +148,7 @@ export default function TryOnScreen({ t, profile, layers, setLayers, recent, foc
                 <button
                   key={s.name}
                   className={'shade-dot big' + (i === active.shadeIdx ? ' active' : '')}
-                  style={{ background: s.color }}
+                  style={{ background: chipColor(s) }}
                   onClick={() => update(active.id, { shadeIdx: i })}
                   aria-label={s.name}
                 />

@@ -10,7 +10,7 @@ const hits = new Map()
 
 const PROMPT = `You identify makeup and skincare products from a photo.
 Reply with JSON only:
-{"found":boolean,"name":string,"brand":string,"category":one of ${JSON.stringify(CATEGORIES)},"finish":one of ${JSON.stringify(FINISHES)} or null,"ingredients":[string],"shades":[{"name":string,"color":"#rrggbb"}]}
+{"found":boolean,"name":string,"brand":string,"category":one of ${JSON.stringify(CATEGORIES)},"finish":one of ${JSON.stringify(FINISHES)} or null,"ingredients":[string],"shades":[{"name":string,"color":"#rrggbb" or null}]}
 Rules:
 - ingredients: copy the ingredient list (전성분 / Ingredients) only if it is printed and readable in this photo, in printed order and language. Never guess or fill in ingredients from memory; otherwise reply [].
 - finish (lip products only, else null): how it looks on the lips. Decide from words printed on the product first ("글로스/gloss/글래스/glass/shine" → gloss, "틴트/tint/워터/water/stain" → tint, "매트/matte/벨벳/velvet/블러/blur/파우더" → matte, "새틴/satin/크림/cream/립스틱" with no other hint → satin, "밤/balm/플럼퍼/sheer/글로우 립밤" → sheer), then from what you know about that exact product line.
@@ -18,7 +18,7 @@ Rules:
 - The photo may show only part of a product: the bottom sticker, a cap, a side label, small printed or curved text, often Korean, held in a hand and close up. Treat readable product text as enough to identify the product, even if the whole package is not visible.
 - Read every printed word carefully, including small and curved text. Use the brand and product name exactly as printed (keep Korean, e.g. "롬앤", "글래스팅 컬러 글로스"). Ignore manufacturer/distributor lines (e.g. "화장품책임판매업자 ...") and expiry dates or batch codes.
 - If a shade number/name is printed (e.g. "12 크림 쉘"), the first shade must be that one with that exact name.
-- Shade color: use the product color if it is visible. If only the package or label is visible, estimate the shade's typical color from its name and your product knowledge, not from the packaging color.
+- Shade color: only when the product itself (bullet, liquid, pan, or a swatch) is visible in the photo, read its color from the photo. If only the package or label is visible, set color to null. Never guess a color from the shade name or from memory.
 - Give 1-3 shades. Reply {"found":false} only when you cannot read a product name or brand and no cosmetic product is visible.
 Use category "skincare" for toner, serum, essence, ampoule, lotion, cream, sunscreen, cleanser and similar care products, and reply "shades":[] for them.`
 
@@ -26,8 +26,8 @@ Use category "skincare" for toner, serum, essence, ampoule, lotion, cream, sunsc
 const TEXT_RULES = `
 This time there is no photo: the user typed a product name (Korean or English, maybe with a brand and a shade like "#MONO PINK").
 - Identify the real product from the text. Write brand and name exactly the way Olive Young Korea lists them, so a search finds it: brand in its official spelling (e.g. "3CE" not "쓰리씨이", "롬앤", "클리오"), product name in Korean (e.g. "무드 레시피 페이스 블러쉬").
-- If a shade is typed, the first shade must be that shade with that name, and its color is how it looks when applied.
-- Add 1-2 other popular shades of the same product only if you are confident.
+- If a shade is typed, the first shade must be that shade with that name.
+- There is no photo, so every shade color must be null. Never guess a color.
 - ingredients: [] (never guess).
 - Reply {"found":false} only if the text is not a cosmetic product at all.`
 
@@ -47,10 +47,11 @@ function rateLimited(ip) {
 function clean(raw) {
   if (!raw || raw.found !== true || typeof raw.name !== 'string' || !raw.name.trim()) return { found: false }
   const category = CATEGORIES.includes(raw.category) ? raw.category : 'lip'
+  // 색은 사진에서 읽은 것만(#rrggbb), 모르면 null — 기본색으로 채우지 않아요
   const shades = (Array.isArray(raw.shades) ? raw.shades : [])
-    .filter((s) => s && /^#[0-9a-f]{6}$/i.test(s.color))
+    .filter((s) => s && (typeof s.name === 'string' || /^#[0-9a-f]{6}$/i.test(s.color)))
     .slice(0, 3)
-    .map((s) => ({ name: String(s.name || 'Shade').slice(0, 40), color: s.color }))
+    .map((s) => ({ name: String(s.name || 'Shade').slice(0, 40), color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : null }))
   return {
     found: true,
     name: raw.name.trim().slice(0, 80),
@@ -61,7 +62,7 @@ function clean(raw) {
       .map((x) => String(x || '').trim().slice(0, 60))
       .filter(Boolean)
       .slice(0, 80),
-    shades: category === 'skincare' ? [] : shades.length ? shades : [{ name: 'Default', color: '#d0607a' }],
+    shades: category === 'skincare' ? [] : shades,
   }
 }
 
