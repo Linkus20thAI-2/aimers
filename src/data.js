@@ -1,3 +1,4 @@
+import { OY_SHADES } from './oyShades.js'
 // ---- Skin color ----------------------------------------------------------
 // Each base has a light→dark range; the slider (0–100) moves within it.
 export const SKIN_BASES = {
@@ -245,6 +246,29 @@ async function identifyText(text) {
   return askServer({ text })
 }
 
+// ---- 올리브영 공식 발색 이미지 색 ------------------------------------------
+const oyNorm = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/\[[^\]]*\]|\([^)]*\)/g, '')
+    .replace(/[\s#·\-_+/]/g, '')
+
+/** AI가 찾은 제품이 올리브영 공식 발색표(OY_SHADES)에 있는 제품인지 */
+function matchOy(p) {
+  const name = oyNorm(`${p.brand} ${p.name}`)
+  return OY_SHADES.find((o) => name.includes(oyNorm(o.brand)) && o.keys.every((k) => name.includes(oyNorm(k)))) || null
+}
+
+/** 사용자가 쓴 글자·AI가 읽은 호수 이름에 맞는 호수를 맨 앞으로 */
+function orderShades(oy, wanted) {
+  const w = wanted.map(oyNorm).filter(Boolean)
+  const hit = (s) => [s.name, ...(s.alias || [])].map(oyNorm).some((n) => n && w.some((x) => x.includes(n) || n.includes(x)))
+  const i = oy.shades.findIndex(hit)
+  const list = oy.shades.map(({ name, color, look, img }) => ({ name, color, look, img }))
+  if (i > 0) list.unshift(list.splice(i, 1)[0])
+  return { shades: list, matched: i >= 0 }
+}
+
 async function askServer(payload) {
   const headers = { 'Content-Type': 'application/json' }
   let code = null
@@ -261,7 +285,7 @@ async function askServer(payload) {
   const name = data.name.toLowerCase()
   const known = CATALOG.find((p) => name.includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(name))
   if (known) return known
-  return {
+  const product = {
     id: 'ai-' + name.replace(/\s+/g, '-'),
     name: data.name,
     brand: data.brand,
@@ -271,7 +295,29 @@ async function askServer(payload) {
     shades: data.shades,
     ingredients: Array.isArray(data.ingredients) ? data.ingredients : [], // 사진에 전성분이 찍혔을 때만 채워짐
   }
+  // 색의 출처: 올리브영 공식 발색 이미지(oy) > 찍은 사진에서 읽은 색(photo) > 없음(none). AI가 지어낸 색은 쓰지 않아요.
+  const oy = matchOy(product)
+  if (oy) {
+    const { shades, matched } = orderShades(oy, [payload.text, ...data.shades.map((s) => s.name)])
+    return {
+      ...product,
+      id: 'oy-' + oy.goodsNo,
+      brand: oy.brand,
+      name: oy.name,
+      category: oy.category,
+      oyGoodsNo: oy.goodsNo,
+      inOliveYoung: true,
+      shades,
+      shadeMatched: matched,
+      colorSource: 'oy',
+    }
+  }
+  const photoShades = payload.image ? product.shades.filter((s) => s.color) : []
+  return { ...product, shades: photoShades, colorSource: photoShades.length ? 'photo' : 'none' }
 }
+
+/** 화면에 보여 줄 색 칩: 블러셔는 공식 사진 속 볼 색(look), 나머지는 제품 색 */
+export const chipColor = (s) => (s && (s.look || s.color)) || '#ddd'
 
 /**
  * Product lookup.
